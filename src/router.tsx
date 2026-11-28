@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ChangePasswordPage } from "@/pages/ChangePasswordPage";
 import { ClusterDetailPage } from "@/pages/ClusterDetailPage";
 import { ClustersPage } from "@/pages/ClustersPage";
 import { EventsPage } from "@/pages/EventsPage";
@@ -12,9 +13,10 @@ import { RouteError } from "@/pages/RouteError";
 import { TokensPage } from "@/pages/TokensPage";
 import { UsersPage } from "@/pages/UsersPage";
 
-// Routes from spec 09 §11.2 and doc 10 §13. T20–T22 and AUTH-10 fill in the pages.
+// Routes from spec 09 §11.2 and doc 10 §13.
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
+  { path: "/change-password", element: <ChangePasswordPage />, errorElement: <RouteError /> },
   {
     element: <AppLayout />,
     errorElement: <RouteError />,

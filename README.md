@@ -57,18 +57,38 @@ committed file is stale.
 
 ### Layout
 
-- `src/api/`: generated types, the `fetch` wrapper (`apiFetch`, `APIError`, global 401 hook that sends the
-  browser to `/login?next=...`), the TanStack Query client, API paths (`paths.ts`) and query hooks (`queries.ts`).
+- `src/api/`: generated types, the `fetch` wrapper (`apiFetch`, `APIError` with `retryAfter`, and two global hooks:
+  401 → `/login?next=...`, 403 `password_change_required` → `/change-password?next=...`), the TanStack Query
+  client, API paths (`paths.ts`) and query hooks (`queries.ts`, `authQueries.ts`). `src/authRedirects.ts` swaps the
+  hooks' default `window.location` redirects for router navigation before the first render.
 - `src/lib/`: pure helpers (name and deploy-form validation mirroring gpucloud-api, the SSE parser and streaming
-  chat client for Try it, curl/Python example builders, time formatting, polling intervals), unit tested with
+  chat client for Try it, curl/Python example builders, time formatting, polling intervals, the web shell protocol
+  and close reasons, password and username rules, token expiry, sign-in error messages), unit tested with
   `node:test`. They use relative imports with `.ts` extensions so Node can run the tests directly.
 - `src/components/ui/`: shadcn/ui components (`components.json` is set up for the shadcn CLI).
-- `src/components/layout/`: sidebar, user block and page shell. `src/components/clusters/`,
-  `src/components/inference/` and `src/components/events/`: feature components. `src/pages/`: one file per route.
-- Role-aware UI (doc 10 §13) only hides buttons and menus. The hub enforces every permission.
+- `src/components/layout/`: sidebar, top-bar user menu and page shell. `src/components/clusters/`,
+  `src/components/inference/`, `src/components/events/`, `src/components/tokens/`, `src/components/users/` and
+  `src/components/auth/`: feature components. `src/pages/`: one file per route.
+- Role-aware UI (doc 10 §13) only hides buttons and menus: Add/Delete cluster and the Terminal tab for admins,
+  Deploy/Delete inference for operators and admins, the Admin menu for admins. The hub enforces every permission.
+- Secrets the hub returns once (a new API token, a temporary password) live only in a mutation result and the
+  dialog showing them: never in the query cache, storage, URLs or logs.
 - Try it posts to the same-origin `/ep/{id}/v1/chat/completions` with the session cookie (the browser adds the
   `Origin` the hub's CSRF check needs). The curl and Python examples read the API token from `$HUB_TOKEN`; the
   page never holds a token.
+
+### Web terminal
+
+The cluster page's Terminal tab (admins only, enabled while the cluster is Connected) runs xterm.js on a WebSocket
+to the same-origin `/api/v1/clusters/{id}/shell` (`wss:` under https). The browser sends the session cookie and
+`Origin`; the hub checks both. Keystrokes go as binary frames, resizes as `{"type":"resize","cols":N,"rows":N}` text
+frames; the hub sends `{"type":"ready","cluster":...}` and then the output as binary frames. xterm is in its own
+lazily loaded chunk. Browsers hide why a WebSocket upgrade failed, so after a failed connect the tab asks the hub
+with a plain `GET` to the same path and shows the reason (not admin, cluster not connected, session limit, ...).
+The session stays open while you look at another tab of the same cluster page.
+
+In `npm run dev`, cookies on `localhost` are shared by every port: two local hubs behind Vite on the same host
+overwrite each other's `hub_session`. Use `127.0.0.1` for the second one.
 
 ## Image
 

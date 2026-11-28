@@ -5,9 +5,13 @@ import {
   APIError,
   api,
   apiFetch,
+  changePasswordPath,
   loginPath,
+  parseRetryAfter,
+  resetPasswordChangeHandler,
   resetUnauthorizedHandler,
   safeNext,
+  setPasswordChangeHandler,
   setUnauthorizedHandler,
 } from "./client.ts";
 
@@ -16,12 +20,12 @@ type Call = { url: string; init: RequestInit };
 let calls: Call[];
 const realFetch = globalThis.fetch;
 
-function mockFetch(status: number, body: string, contentType = "application/json") {
+function mockFetch(status: number, body: string, contentType = "application/json", extra: Record<string, string> = {}) {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(input), init: init ?? {} });
     return new Response(status === 204 ? null : body, {
       status,
-      headers: { "Content-Type": contentType },
+      headers: { "Content-Type": contentType, ...extra },
     });
   }) as typeof fetch;
 }
@@ -33,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = realFetch;
   resetUnauthorizedHandler();
+  resetPasswordChangeHandler();
   Reflect.deleteProperty(globalThis, "window");
 });
 
@@ -176,5 +181,62 @@ describe("login redirect helpers", () => {
     assert.equal(safeNext("//evil.example"), "/");
     assert.equal(safeNext("/\\evil.example"), "/");
     assert.equal(safeNext("javascript:alert(1)"), "/");
+  });
+});
+
+describe("Retry-After", () => {
+  it("is parsed into APIError.retryAfter", async () => {
+    mockFetch(429, JSON.stringify({ error: "slow down", code: "rate_limited" }), "application/json", { "Retry-After": "17" });
+    const err = await api.post("/api/v1/auth/login", {}).catch((e: unknown) => e);
+    assert.ok(err instanceof APIError);
+    assert.equal(err.retryAfter, 17);
+  });
+
+  it("parseRetryAfter only accepts whole seconds", () => {
+    assert.equal(parseRetryAfter(null), undefined);
+    assert.equal(parseRetryAfter(""), undefined);
+    assert.equal(parseRetryAfter(" 30 "), 30);
+    assert.equal(parseRetryAfter("1.5"), undefined);
+    assert.equal(parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT"), undefined);
+  });
+});
+
+describe("password change hook", () => {
+  it("runs on 403 password_change_required only", async () => {
+    let hits = 0;
+    setPasswordChangeHandler(() => hits++);
+    mockFetch(403, JSON.stringify({ error: "change it", code: "password_change_required" }));
+    const err = await api.get("/api/v1/clusters").catch((e: unknown) => e);
+    assert.ok(err instanceof APIError);
+    assert.equal(err.code, "password_change_required");
+    assert.equal(hits, 1);
+
+    mockFetch(403, JSON.stringify({ error: "forbidden", code: "forbidden" }));
+    await assert.rejects(api.get("/api/v1/users"), APIError);
+    assert.equal(hits, 1);
+  });
+
+  it("by default sends the browser to /change-password?next=<path>", async () => {
+    const assigned: string[] = [];
+    Reflect.set(globalThis, "window", {
+      location: { pathname: "/inference", search: "", assign: (url: string) => assigned.push(url) },
+    });
+    mockFetch(403, JSON.stringify({ error: "change it", code: "password_change_required" }));
+    await assert.rejects(api.get("/api/v1/inference"), APIError);
+    assert.deepEqual(assigned, ["/change-password?next=%2Finference"]);
+  });
+
+  it("does not redirect from the change-password page", async () => {
+    const assigned: string[] = [];
+    Reflect.set(globalThis, "window", {
+      location: { pathname: "/change-password", search: "", assign: (url: string) => assigned.push(url) },
+    });
+    mockFetch(403, JSON.stringify({ error: "change it", code: "password_change_required" }));
+    await assert.rejects(api.get("/api/v1/clusters"), APIError);
+    assert.deepEqual(assigned, []);
+  });
+
+  it("changePasswordPath encodes next", () => {
+    assert.equal(changePasswordPath("/clusters?x=1&y=2"), "/change-password?next=%2Fclusters%3Fx%3D1%26y%3D2");
   });
 });

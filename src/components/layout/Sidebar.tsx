@@ -1,10 +1,9 @@
 import type { ComponentType } from "react";
 import { NavLink } from "react-router";
 import { Activity, Boxes, Cpu, KeyRound, Server, Users } from "lucide-react";
-import { useMe } from "@/hooks/useMe";
+import type { Role } from "@/api/types";
 import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { UserBlock } from "./UserBlock";
 
 type NavItem = { to: string; label: string; icon: ComponentType<{ className?: string }> };
 
@@ -12,8 +11,9 @@ const mainNav: NavItem[] = [
   { to: "/clusters", label: "Clusters", icon: Server },
   { to: "/inference", label: "Inference", icon: Boxes },
   { to: "/events", label: "Events", icon: Activity },
-  { to: "/settings/tokens", label: "API tokens", icon: KeyRound },
 ];
+
+const settingsNav: NavItem[] = [{ to: "/settings/tokens", label: "API tokens", icon: KeyRound }];
 
 const adminNav: NavItem[] = [{ to: "/admin/users", label: "Users", icon: Users }];
 
@@ -42,8 +42,16 @@ function NavItems({ items }: { items: NavItem[] }) {
   );
 }
 
-export function Sidebar() {
-  const me = useMe();
+function Section({ title, items }: { title: string; items: NavItem[] }) {
+  return (
+    <div>
+      <p className="px-3 pb-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">{title}</p>
+      <NavItems items={items} />
+    </div>
+  );
+}
+
+export function Sidebar({ role }: { role: Role | undefined }) {
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
@@ -54,15 +62,10 @@ export function Sidebar() {
       </div>
       <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         <NavItems items={mainNav} />
-        {/* Hidden for non-admins; the hub still enforces admin-only routes. */}
-        {isAdmin(me.data?.role) && (
-          <div>
-            <p className="px-3 pb-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">Admin</p>
-            <NavItems items={adminNav} />
-          </div>
-        )}
+        <Section title="Settings" items={settingsNav} />
+        {/* Hidden for non-admins (doc 10 §13); the hub still enforces admin-only routes. */}
+        {isAdmin(role) && <Section title="Admin" items={adminNav} />}
       </nav>
-      <UserBlock me={me.data} loading={me.isPending} />
     </aside>
   );
 }

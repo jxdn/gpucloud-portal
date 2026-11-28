@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { isNotFound } from "@/api/errors";
@@ -30,6 +31,9 @@ export function ClusterDetailPage() {
   const me = useMe();
   const cluster = useCluster(id);
   const role = me.data?.role;
+  // Once opened, the terminal stays mounted (hidden) when switching tabs, so
+  // its session survives a look at the Overview.
+  const [terminalOpened, setTerminalOpened] = useState(() => parseTab(params.get("tab")) === "terminal");
 
   if (cluster.isPending) {
     return <Loading />;
@@ -44,11 +48,15 @@ export function ClusterDetailPage() {
   // Doc 10 §13: Terminal is admin-only, and needs a connected agent (spec 09 §11.2).
   const showTerminal = isAdmin(role);
   let tab = parseTab(params.get("tab"));
-  if (tab === "terminal" && (!showTerminal || !connected)) {
+  // A session that is already open stays visible if the agent drops.
+  if (tab === "terminal" && (!showTerminal || (!connected && !terminalOpened))) {
     tab = "overview";
   }
 
   function selectTab(v: string) {
+    if (v === "terminal") {
+      setTerminalOpened(true);
+    }
     setParams(v === "overview" ? {} : { tab: v }, { replace: true });
   }
 
@@ -95,9 +103,9 @@ export function ClusterDetailPage() {
         <TabsContent value="inference">
           <ClusterInferenceTab clusterId={c.id} canDeploy={isOperatorOrAbove(role)} />
         </TabsContent>
-        {showTerminal && (
-          <TabsContent value="terminal">
-            <ClusterTerminalTab />
+        {showTerminal && (terminalOpened || tab === "terminal") && (
+          <TabsContent value="terminal" forceMount className="data-[state=inactive]:hidden">
+            <ClusterTerminalTab clusterId={c.id} canConnect={connected} />
           </TabsContent>
         )}
       </Tabs>

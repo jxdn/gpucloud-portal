@@ -66,3 +66,26 @@ export function eventsPath(f: EventFilter = {}): string {
   const qs = q.toString();
   return qs ? `/api/v1/events?${qs}` : "/api/v1/events";
 }
+
+// Auth API (doc 10 §11).
+export const authProvidersPath = "/api/v1/auth/providers";
+export const authLoginPath = "/api/v1/auth/login";
+export const authLogoutPath = "/api/v1/auth/logout";
+export const authMePath = "/api/v1/auth/me";
+export const authPasswordPath = "/api/v1/auth/password";
+
+export const tokensPath = "/api/v1/tokens";
+
+export function tokenPath(id: string): string {
+  return `${tokensPath}/${encodeURIComponent(id)}`;
+}
+
+export const usersPath = "/api/v1/users";
+
+export function userPath(id: string): string {
+  return `${usersPath}/${encodeURIComponent(id)}`;
+}
+
+export function userResetPasswordPath(id: string): string {
+  return `${userPath(id)}/reset-password`;
+}

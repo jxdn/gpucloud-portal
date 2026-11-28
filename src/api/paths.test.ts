@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clusterPath, endpointChatPath, eventsPath, inferenceListFor, inferencePath } from "./paths.ts";
+import {
+  clusterPath,
+  endpointChatPath,
+  eventsPath,
+  inferenceListFor,
+  inferencePath,
+  tokenPath,
+  userPath,
+  userResetPasswordPath,
+} from "./paths.ts";
 
 describe("paths", () => {
   it("encodes the cluster ID", () => {
@@ -36,5 +45,13 @@ describe("paths", () => {
   it("builds a same-origin chat path for Try it", () => {
     assert.equal(endpointChatPath("ep-7hd2kq9wzn"), "/ep/ep-7hd2kq9wzn/v1/chat/completions");
     assert.equal(endpointChatPath("a/b"), "/ep/a%2Fb/v1/chat/completions");
+  });
+});
+
+describe("auth paths", () => {
+  it("encodes token and user IDs", () => {
+    assert.equal(tokenPath("t-1/x"), "/api/v1/tokens/t-1%2Fx");
+    assert.equal(userPath("u-1"), "/api/v1/users/u-1");
+    assert.equal(userResetPasswordPath("u 1"), "/api/v1/users/u%201/reset-password");
   });
 });

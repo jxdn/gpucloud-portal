@@ -1,7 +1,7 @@
 // API client for the hub. The portal is served on the same origin as the hub
 // (doc 11 §2.2), so every request is a relative path with same-origin
 // credentials: the doc 10 session cookie goes along, nothing else is needed.
-import type { APIError as APIErrorBody } from "./types";
+import { CodePasswordChangeRequired, type APIError as APIErrorBody } from "./types.ts";
 
 /** APIError is thrown for every non-2xx response. */
 export class APIError extends Error {
@@ -9,16 +9,20 @@ export class APIError extends Error {
   readonly status: number;
   /** Machine-readable code from the hub (`Code*` in types.ts), if any. */
   readonly code: string | undefined;
+  /** Seconds from the Retry-After header (429 rate_limited), if any. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, retryAfter?: number) {
     super(message);
     this.name = "APIError";
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
 export type UnauthorizedHandler = () => void;
+export type PasswordChangeHandler = () => void;
 
 /** loginPath returns the login URL that brings the user back to `next` afterwards. */
 export function loginPath(next: string): string {
@@ -55,6 +59,34 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler) {
 /** resetUnauthorizedHandler restores the default redirect to /login. */
 export function resetUnauthorizedHandler() {
   onUnauthorized = redirectToLogin;
+}
+
+/** changePasswordPath returns the change-password URL that brings the user back to `next` afterwards. */
+export function changePasswordPath(next: string): string {
+  return `/change-password?next=${encodeURIComponent(next)}`;
+}
+
+// Doc 10 §4.3: while the user must change their password, the hub answers
+// 403 password_change_required to everything else; the portal sends them to
+// the change-password page.
+function redirectToChangePassword() {
+  const { pathname, search } = window.location;
+  if (pathname === "/change-password" || pathname === "/login") {
+    return;
+  }
+  window.location.assign(changePasswordPath(pathname + search));
+}
+
+let onPasswordChangeRequired: PasswordChangeHandler = redirectToChangePassword;
+
+/** setPasswordChangeHandler replaces the global 403 password_change_required hook. */
+export function setPasswordChangeHandler(handler: PasswordChangeHandler) {
+  onPasswordChangeRequired = handler;
+}
+
+/** resetPasswordChangeHandler restores the default redirect to /change-password. */
+export function resetPasswordChangeHandler() {
+  onPasswordChangeRequired = redirectToChangePassword;
 }
 
 export interface RequestOptions {
@@ -98,6 +130,9 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
     if (res.status === 401 && !opts.skipUnauthorizedHandler) {
       onUnauthorized();
     }
+    if (res.status === 403 && err.code === CodePasswordChangeRequired) {
+      onPasswordChangeRequired();
+    }
     throw err;
   }
   if (text === "") {
@@ -111,6 +146,7 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
 // statusText is empty over HTTP/2, so it is only a bonus.
 function parseError(res: Response, text: string): APIError {
   const fallback = `HTTP ${res.status} ${res.statusText}`.trim();
+  const retryAfter = parseRetryAfter(res.headers.get("Retry-After"));
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object") {
@@ -119,12 +155,21 @@ function parseError(res: Response, text: string): APIError {
         res.status,
         typeof error === "string" && error !== "" ? error : fallback,
         typeof code === "string" && code !== "" ? code : undefined,
+        retryAfter,
       );
     }
   } catch {
     // not JSON
   }
-  return new APIError(res.status, fallback);
+  return new APIError(res.status, fallback, undefined, retryAfter);
+}
+
+/** parseRetryAfter reads a Retry-After header in seconds (the hub never sends an HTTP date). */
+export function parseRetryAfter(v: string | null): number | undefined {
+  if (v === null || !/^\d+$/.test(v.trim())) {
+    return undefined;
+  }
+  return Number(v.trim());
 }
 
 /** api is a small convenience layer over apiFetch. */

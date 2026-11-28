@@ -1,5 +1,5 @@
 import { APIError } from "./client.ts";
-import { CodeConflict, CodeForbidden, CodeNotFound } from "./types.ts";
+import { CodeConflict, CodeForbidden, CodeLastAdmin, CodeNotFound } from "./types.ts";
 
 /**
  * errorMessage turns a thrown value into text for the UI. Hub errors keep the
@@ -10,6 +10,9 @@ export function errorMessage(err: unknown): string {
   if (err instanceof APIError) {
     if (err.status === 403 && err.code === CodeForbidden) {
       return `You don't have permission to do this (${err.message}).`;
+    }
+    if (err.code === CodeLastAdmin) {
+      return "Refused: this would leave no enabled local administrator. Enable another local admin, or make another local user an admin, first.";
     }
     return err.message;
   }
