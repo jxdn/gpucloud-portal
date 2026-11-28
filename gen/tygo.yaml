@@ -1,0 +1,14 @@
+# tygo config for `make gen` (doc 11 §2.3). Run from this directory.
+# The gpucloud-api version comes from ../GPUCLOUD_API_VERSION via go.mod.
+packages:
+  - path: github.com/jxdn/gpucloud-api/api
+    output_path: ../src/api/types.ts
+    indent: "  "
+    fallback_type: unknown
+    type_mappings:
+      time.Time: string /* RFC 3339 */
+      json.RawMessage: unknown
+      time.Hour: 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */
+    frontmatter: |
+      // Source: github.com/jxdn/gpucloud-api/api at the version in GPUCLOUD_API_VERSION.
+      // Regenerate with `make gen`; never edit this file by hand.

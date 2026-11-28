@@ -1,8 +1,14 @@
+import { useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "react-router";
+import { createQueryClient } from "@/api/queryClient";
+import { router } from "@/router";
+
 export function App() {
+  const [queryClient] = useState(createQueryClient);
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
-      <h1>NUS-IT GPU Cloud</h1>
-      <p>Pre-alpha. The real portal arrives in task T19.</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }

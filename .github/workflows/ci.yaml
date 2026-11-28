@@ -17,7 +17,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: gen/go.mod
+          cache-dependency-path: gen/go.sum
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run build
+      # Generated API types must match GPUCLOUD_API_VERSION (doc 11 §2.3, §6).
+      - run: make gen-check

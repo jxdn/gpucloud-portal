@@ -1,0 +1,10 @@
+.git
+.github
+.dev
+node_modules
+dist
+gen
+*.pem
+*.key
+.env
+.env.*
