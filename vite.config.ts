@@ -62,7 +62,30 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
-    build: { outDir: "dist" },
+    build: {
+      outDir: "dist",
+      rolldownOptions: {
+        output: {
+          // Pages are lazy chunks (src/router.tsx). The libraries the first
+          // paint needs go into two vendor chunks that change only when a
+          // dependency is bumped, so a portal deploy doesn't evict them from
+          // the browser cache. `$initial` limits the groups to modules on the
+          // entry's static import path: libraries that only lazy pages use
+          // (xterm, Radix dialog and tabs) stay with those pages.
+          codeSplitting: {
+            groups: [
+              {
+                name: "react",
+                test: /node_modules[\\/](react|react-dom|scheduler|react-router|cookie|set-cookie-parser)[\\/]/,
+                tags: ["$initial"],
+                priority: 2,
+              },
+              { name: "vendor", test: /node_modules[\\/]/, tags: ["$initial"], priority: 1 },
+            ],
+          },
+        },
+      },
+    },
     server: proxy
       ? { proxy: { "/api": proxy, "/k8s": proxy, "/ep": proxy, "/agent": proxy } }
       : undefined,

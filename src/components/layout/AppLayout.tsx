@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { changePasswordPath } from "@/api/client";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -33,7 +34,10 @@ export function AppLayout() {
         <main className="flex-1 px-6 py-8 lg:px-8">
           <div className="mx-auto max-w-6xl">
             {me.data ? (
-              <Outlet />
+              // Pages load lazily (router.tsx); the shell stays while one loads.
+              <Suspense fallback={<Loading />}>
+                <Outlet />
+              </Suspense>
             ) : me.isError ? (
               <ErrorAlert error={me.error} title="Could not load your account" />
             ) : (
