@@ -1,7 +1,9 @@
 # Portal image: static files served by Caddy with SPA fallback (doc 11 §2.2).
 # Base images are pinned by tag and multi-arch index digest (ADR 0002).
 
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+# The build runs on the build machine's architecture: dist/ is arch-neutral,
+# so npm ci never runs under emulation in multi-arch builds.
+FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

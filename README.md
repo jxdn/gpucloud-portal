@@ -22,7 +22,8 @@ npm run lint
 npm test           # unit tests (node:test, no extra test framework)
 npm run build      # output in dist/
 make gen           # regenerate src/api/types.ts (see below)
-make image         # docker build -t gpucloud-portal:dev .
+make image-load    # gpucloud-portal:dev for this machine, in the local Docker daemon
+make images        # linux/amd64 + linux/arm64 build with buildx (cache only, nothing pushed)
 ```
 
 ### Dev proxy and HTTPS
@@ -94,7 +95,9 @@ overwrite each other's `hub_session`. Use `127.0.0.1` for the second one.
 
 `Dockerfile` builds the app with Node and serves `dist/` with Caddy (`Caddyfile`): static files, SPA fallback to
 `index.html`, long cache for `/assets/*`, security headers. It runs as uid 10001 and listens on port 80 (set `PORT`
-to change it). TLS is terminated by the gateway in gpucloud-platform.
+to change it). TLS is terminated by the gateway in gpucloud-platform, whose `make dev-up` runs this image
+(`gpucloud-portal:dev`, from `make image-load`). The Node build stage runs on the build machine's architecture
+(`--platform=$BUILDPLATFORM`), so multi-arch builds only emulate the small Caddy stage.
 
 ## License
 
