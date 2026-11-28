@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clusterPath, eventsPath } from "./paths.ts";
+import { clusterPath, endpointChatPath, eventsPath, inferenceListFor, inferencePath } from "./paths.ts";
 
 describe("paths", () => {
   it("encodes the cluster ID", () => {
@@ -14,5 +14,27 @@ describe("paths", () => {
     assert.equal(eventsPath({ clusterId: "c-1", limit: 50 }), "/api/v1/events?clusterId=c-1&limit=50");
     assert.equal(eventsPath({ endpointId: "ep-1" }), "/api/v1/events?endpointId=ep-1");
     assert.equal(eventsPath({ clusterId: "a&b=c" }), "/api/v1/events?clusterId=a%26b%3Dc");
+  });
+
+  it("adds the actor and type filters", () => {
+    assert.equal(
+      eventsPath({ actor: "local:admin", type: "endpoint.created" }),
+      "/api/v1/events?actor=local%3Aadmin&type=endpoint.created",
+    );
+    assert.equal(eventsPath({ actor: "", type: "" }), "/api/v1/events");
+  });
+
+  it("builds the inference paths", () => {
+    assert.equal(inferenceListFor(), "/api/v1/inference");
+    assert.equal(inferenceListFor(""), "/api/v1/inference");
+    assert.equal(inferenceListFor("c-1"), "/api/v1/inference?clusterId=c-1");
+    assert.equal(inferenceListFor("a&b"), "/api/v1/inference?clusterId=a%26b");
+    assert.equal(inferencePath("ep-7hd2kq9wzn"), "/api/v1/inference/ep-7hd2kq9wzn");
+    assert.equal(inferencePath("../x"), "/api/v1/inference/..%2Fx");
+  });
+
+  it("builds a same-origin chat path for Try it", () => {
+    assert.equal(endpointChatPath("ep-7hd2kq9wzn"), "/ep/ep-7hd2kq9wzn/v1/chat/completions");
+    assert.equal(endpointChatPath("a/b"), "/ep/a%2Fb/v1/chat/completions");
   });
 });

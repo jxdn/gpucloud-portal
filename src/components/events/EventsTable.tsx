@@ -7,20 +7,23 @@ import { formatRelative, formatTimestamp } from "@/lib/time";
 /**
  * EventsTable lists hub events, newest first. `clusterNames` (ID → name) turns
  * cluster IDs into links; set `showCluster` on the global page. The endpoint
- * and IP columns appear only when some event has them (IPs: admins only, doc 10 §14).
+ * and IP columns appear only when some event has them (IPs: admins only, doc
+ * 10 §14); `showEndpoint={false}` hides the endpoint column on an endpoint's page.
  */
 export function EventsTable({
   events,
   showCluster = false,
+  showEndpoint: allowEndpoint = true,
   clusterNames,
 }: {
   events: Event[];
   showCluster?: boolean;
+  showEndpoint?: boolean;
   clusterNames?: Map<string, string>;
 }) {
   const now = useNow();
   const showIP = events.some((e) => e.ip);
-  const showEndpoint = events.some((e) => e.endpointId);
+  const showEndpoint = allowEndpoint && events.some((e) => e.endpointId);
   return (
     <Table>
       <TableHeader>

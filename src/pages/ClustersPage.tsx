@@ -1,5 +1,5 @@
 import { Server } from "lucide-react";
-import { useClusters } from "@/api/queries";
+import { useClusters, useInferenceList } from "@/api/queries";
 import { AddClusterDialog } from "@/components/clusters/AddClusterDialog";
 import { ClustersTable } from "@/components/clusters/ClustersTable";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -7,11 +7,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { Loading } from "@/components/Spinner";
 import { Card } from "@/components/ui/card";
 import { useMe } from "@/hooks/useMe";
+import { endpointCounts } from "@/lib/inference";
 import { isAdmin } from "@/lib/roles";
 
 export function ClustersPage() {
   const me = useMe();
   const clusters = useClusters();
+  const endpoints = useInferenceList();
   // Adding a cluster is admin-only (doc 10 §2); the hub enforces it too.
   const canAdd = isAdmin(me.data?.role);
 
@@ -33,7 +35,7 @@ export function ClustersPage() {
         <EmptyState canAdd={canAdd} />
       ) : (
         <Card className="py-0">
-          <ClustersTable clusters={clusters.data} />
+          <ClustersTable clusters={clusters.data} endpointCounts={endpoints.data ? endpointCounts(endpoints.data) : undefined} />
         </Card>
       )}
     </>

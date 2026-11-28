@@ -1,4 +1,4 @@
-import { ClusterConnected, type ClusterStatus } from "../api/types.ts";
+import { ClusterConnected, PhaseFailed, PhaseReady, type ClusterStatus, type EndpointPhase } from "../api/types.ts";
 
 // Polling intervals from spec 09 §11.2.
 
@@ -26,4 +26,12 @@ export function clusterRefetchMs(status: ClusterStatus | undefined): number {
  */
 export function waitForConnectedMs(status: ClusterStatus | undefined): number | false {
   return status === ClusterConnected ? false : fastRefetchMs;
+}
+
+/**
+ * endpointRefetchMs is the endpoint detail interval: every 2 s while the
+ * phase is changing, every 10 s once it is Ready or Failed.
+ */
+export function endpointRefetchMs(phase: EndpointPhase | undefined): number {
+  return phase === PhaseReady || phase === PhaseFailed ? slowRefetchMs : fastRefetchMs;
 }

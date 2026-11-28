@@ -3,6 +3,8 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { ClusterDetailPage } from "@/pages/ClusterDetailPage";
 import { ClustersPage } from "@/pages/ClustersPage";
 import { EventsPage } from "@/pages/EventsPage";
+import { DeployInferencePage } from "@/pages/DeployInferencePage";
+import { InferenceDetailPage } from "@/pages/InferenceDetailPage";
 import { InferencePage } from "@/pages/InferencePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -21,6 +23,8 @@ export const router = createBrowserRouter([
       { path: "clusters", element: <ClustersPage /> },
       { path: "clusters/:id", element: <ClusterDetailPage /> },
       { path: "inference", element: <InferencePage /> },
+      { path: "inference/new", element: <DeployInferencePage /> },
+      { path: "inference/:id", element: <InferenceDetailPage /> },
       { path: "events", element: <EventsPage /> },
       { path: "settings/tokens", element: <TokensPage /> },
       { path: "admin/users", element: <UsersPage /> },

@@ -12,9 +12,36 @@ export const systemCAPath = "/api/v1/system/ca";
 /** caDownloadPath is the public CA bundle download (doc 11 §2.5), not under /api. */
 export const caDownloadPath = "/ca.pem";
 
+export const runtimesPath = "/api/v1/runtimes";
+
+export const inferenceListPath = "/api/v1/inference";
+
+/** inferenceListFor lists endpoints, all of them or one cluster's. */
+export function inferenceListFor(clusterId?: string): string {
+  return clusterId ? `${inferenceListPath}?${new URLSearchParams({ clusterId })}` : inferenceListPath;
+}
+
+export function inferencePath(id: string): string {
+  return `${inferenceListPath}/${encodeURIComponent(id)}`;
+}
+
+/**
+ * endpointChatPath is the same-origin path of an endpoint's chat completions
+ * on the inference proxy (spec 09 §7.4). Try it uses this rather than the
+ * absolute URL from the hub, so the request stays on the portal's origin
+ * (and the Vite dev proxy) with the session cookie.
+ */
+export function endpointChatPath(id: string): string {
+  return `/ep/${encodeURIComponent(id)}/v1/chat/completions`;
+}
+
 export interface EventFilter {
   clusterId?: string;
   endpointId?: string;
+  /** Exact actor, e.g. "local:admin" (doc 10 §14). */
+  actor?: string;
+  /** Exact event type, e.g. "endpoint.created". */
+  type?: string;
   limit?: number;
 }
 
@@ -26,6 +53,12 @@ export function eventsPath(f: EventFilter = {}): string {
   }
   if (f.endpointId) {
     q.set("endpointId", f.endpointId);
+  }
+  if (f.actor) {
+    q.set("actor", f.actor);
+  }
+  if (f.type) {
+    q.set("type", f.type);
   }
   if (f.limit !== undefined) {
     q.set("limit", String(f.limit));

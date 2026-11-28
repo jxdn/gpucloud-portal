@@ -1,16 +1,45 @@
-// TanStack Query hooks for clusters, events and the system CA.
+// TanStack Query hooks for clusters, inference endpoints, runtimes, events and the system CA.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APIError, api } from "@/api/client";
-import { clusterPath, clustersPath, eventsPath, systemCAPath, type EventFilter } from "@/api/paths";
-import type { Cluster, CreateClusterRequest, CreateClusterResponse, Event, SystemCA } from "@/api/types";
-import { clusterRefetchMs, listRefetchMs, waitForConnectedMs } from "@/lib/polling";
+import {
+  clusterPath,
+  clustersPath,
+  eventsPath,
+  inferenceListFor,
+  inferenceListPath,
+  inferencePath,
+  runtimesPath,
+  systemCAPath,
+  type EventFilter,
+} from "@/api/paths";
+import type {
+  Cluster,
+  CreateClusterRequest,
+  CreateClusterResponse,
+  CreateInferenceRequest,
+  Event,
+  InferenceEndpoint,
+  Runtime,
+  SystemCA,
+} from "@/api/types";
+import { clusterRefetchMs, endpointRefetchMs, listRefetchMs, waitForConnectedMs } from "@/lib/polling";
 
 export const queryKeys = {
   clusters: ["clusters"] as const,
   cluster: (id: string) => ["clusters", id] as const,
   events: (f: EventFilter) => ["events", f] as const,
   systemCA: ["system", "ca"] as const,
+  runtimes: ["runtimes"] as const,
+  inferenceLists: ["inference", "list"] as const,
+  inferenceList: (clusterId: string) => ["inference", "list", clusterId] as const,
+  inferenceItem: (id: string) => ["inference", "item", id] as const,
 };
+
+// stopOnClientError keeps polling through network and 5xx errors, but not
+// after a 404 or 403, which won't fix themselves.
+function stopOnClientError(err: unknown): boolean {
+  return err instanceof APIError && err.status < 500;
+}
 
 /** useClusters lists every cluster, refreshed every 5 s. */
 export function useClusters(enabled = true) {
@@ -33,9 +62,8 @@ export function useCluster(id: string, opts: { waitForConnected?: boolean; enabl
     queryFn: ({ signal }) => api.get<Cluster>(clusterPath(id), signal),
     enabled: (opts.enabled ?? true) && id !== "",
     refetchInterval: (query) => {
-      const err = query.state.error;
-      if (err instanceof APIError && err.status < 500) {
-        return false; // a 404 or 403 won't fix itself; network and 5xx errors keep polling
+      if (stopOnClientError(query.state.error)) {
+        return false;
       }
       const status = query.state.data?.status;
       return opts.waitForConnected ? waitForConnectedMs(status) : clusterRefetchMs(status);
@@ -87,5 +115,67 @@ export function useSystemCA(enabled: boolean) {
     queryFn: ({ signal }) => api.get<SystemCA>(systemCAPath, signal),
     enabled,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** useRuntimes lists the runtimes this user may deploy (spec 09 §8.1); the catalog rarely changes. */
+export function useRuntimes(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.runtimes,
+    queryFn: ({ signal }) => api.get<Runtime[]>(runtimesPath, signal),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** useInferenceList lists endpoints, all or one cluster's (deleting ones included), every 5 s. */
+export function useInferenceList(clusterId = "") {
+  return useQuery({
+    queryKey: queryKeys.inferenceList(clusterId),
+    queryFn: ({ signal }) => api.get<InferenceEndpoint[]>(inferenceListFor(clusterId), signal),
+    refetchInterval: listRefetchMs,
+  });
+}
+
+/**
+ * useInference loads one endpoint: every 2 s while its phase changes, every
+ * 10 s once Ready or Failed (spec 09 §11.2).
+ */
+export function useInference(id: string) {
+  return useQuery({
+    queryKey: queryKeys.inferenceItem(id),
+    queryFn: ({ signal }) => api.get<InferenceEndpoint>(inferencePath(id), signal),
+    enabled: id !== "",
+    refetchInterval: (query) =>
+      stopOnClientError(query.state.error) ? false : endpointRefetchMs(query.state.data?.phase),
+  });
+}
+
+export function useCreateInference() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (req: CreateInferenceRequest) => api.post<InferenceEndpoint>(inferenceListPath, req),
+    onSuccess: (ep) => {
+      qc.setQueryData(queryKeys.inferenceItem(ep.id), ep);
+      void qc.invalidateQueries({ queryKey: queryKeys.inferenceLists });
+      void qc.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}
+
+/** useDeleteInference asks the hub to delete an endpoint; it answers 202 with phase Deleting. */
+export function useDeleteInference() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<InferenceEndpoint>(inferencePath(id)),
+    // The item is not refetched: the caller navigates away, and the endpoint
+    // may already be gone (404) if its cluster never connected.
+    onSuccess: (ep, id) => {
+      if (ep) {
+        qc.setQueryData(queryKeys.inferenceItem(id), ep);
+      }
+      void qc.invalidateQueries({ queryKey: queryKeys.inferenceLists });
+      void qc.invalidateQueries({ queryKey: ["events"] });
+    },
   });
 }

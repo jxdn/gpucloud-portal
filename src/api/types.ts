@@ -3,6 +3,46 @@
 // Regenerate with `make gen`; never edit this file by hand.
 
 //////////
+// source: identity.go
+
+/**
+ * Kube proxy identity (doc 10 §9). The hub removes every client-sent
+ * Impersonate-* and X-Hub-Identity-* header, then sets these two from the
+ * caller's principal; the agent validates them and turns them into
+ * Impersonate-User and Impersonate-Group.
+ */
+export const HeaderIdentityPrefix = "X-Hub-Identity-";
+/**
+ * Kube proxy identity (doc 10 §9). The hub removes every client-sent
+ * Impersonate-* and X-Hub-Identity-* header, then sets these two from the
+ * caller's principal; the agent validates them and turns them into
+ * Impersonate-User and Impersonate-Group.
+ */
+export const HeaderIdentityUser = HeaderIdentityPrefix + "User"; // hub:<providerId>:<username>
+/**
+ * Kube proxy identity (doc 10 §9). The hub removes every client-sent
+ * Impersonate-* and X-Hub-Identity-* header, then sets these two from the
+ * caller's principal; the agent validates them and turns them into
+ * Impersonate-User and Impersonate-Group.
+ */
+export const HeaderIdentityGroup = HeaderIdentityPrefix + "Group"; // one of the KubeGroup* values
+/**
+ * Kubernetes groups the hub roles impersonate. The install manifest binds them
+ * to the ClusterRoles cluster-admin, edit and view (doc 10 §2, §9.3).
+ */
+export const KubeGroupAdmins = "hub:admins";
+/**
+ * Kubernetes groups the hub roles impersonate. The install manifest binds them
+ * to the ClusterRoles cluster-admin, edit and view (doc 10 §2, §9.3).
+ */
+export const KubeGroupOperators = "hub:operators";
+/**
+ * Kubernetes groups the hub roles impersonate. The install manifest binds them
+ * to the ClusterRoles cluster-admin, edit and view (doc 10 §2, §9.3).
+ */
+export const KubeGroupViewers = "hub:viewers";
+
+//////////
 // source: types.go
 /*
 Package api holds the JSON types shared by the hub, agent, hubctl and portal
@@ -257,8 +297,7 @@ export const DefaultPasswordTokenExpiresIn = 720 * 3600000000000 /* time.Hour, i
  * CreateTokenWithPasswordRequest is the body of POST /api/v1/auth/token, used
  * by hubctl login: it checks the credentials and returns a new API token.
  */
-export interface CreateTokenWithPasswordRequest {
-  LoginRequest: LoginRequest;
+export interface CreateTokenWithPasswordRequest extends LoginRequest {
   tokenName: string;
   expiresIn?: string; // Go duration, default "720h"; "0" = no expiry (if the hub allows it); max 8760h
 }
@@ -349,6 +388,10 @@ export const CodeConflict = "conflict";
  * Error codes used in APIError.Code.
  */
 export const CodeClusterNotConnected = "cluster_not_connected";
+/**
+ * Error codes used in APIError.Code.
+ */
+export const CodeEndpointNotReady = "endpoint_not_ready"; // 503 from /ep/{id}/*: the endpoint's phase is not Ready (spec 09 §7.4)
 /**
  * Auth (doc 10).
  */

@@ -59,12 +59,16 @@ committed file is stale.
 
 - `src/api/`: generated types, the `fetch` wrapper (`apiFetch`, `APIError`, global 401 hook that sends the
   browser to `/login?next=...`), the TanStack Query client, API paths (`paths.ts`) and query hooks (`queries.ts`).
-- `src/lib/`: pure helpers (name validation mirroring `api.ValidName`, time formatting, polling intervals), unit
-  tested with `node:test`. They use relative imports with `.ts` extensions so Node can run the tests directly.
+- `src/lib/`: pure helpers (name and deploy-form validation mirroring gpucloud-api, the SSE parser and streaming
+  chat client for Try it, curl/Python example builders, time formatting, polling intervals), unit tested with
+  `node:test`. They use relative imports with `.ts` extensions so Node can run the tests directly.
 - `src/components/ui/`: shadcn/ui components (`components.json` is set up for the shadcn CLI).
-- `src/components/layout/`: sidebar, user block and page shell. `src/components/clusters/` and
-  `src/components/events/`: feature components. `src/pages/`: one file per route.
+- `src/components/layout/`: sidebar, user block and page shell. `src/components/clusters/`,
+  `src/components/inference/` and `src/components/events/`: feature components. `src/pages/`: one file per route.
 - Role-aware UI (doc 10 §13) only hides buttons and menus. The hub enforces every permission.
+- Try it posts to the same-origin `/ep/{id}/v1/chat/completions` with the session cookie (the browser adds the
+  `Origin` the hub's CSRF check needs). The curl and Python examples read the API token from `$HUB_TOKEN`; the
+  page never holds a token.
 
 ## Image
 

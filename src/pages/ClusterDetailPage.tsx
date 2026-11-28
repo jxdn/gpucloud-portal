@@ -93,7 +93,7 @@ export function ClusterDetailPage() {
           </section>
         </TabsContent>
         <TabsContent value="inference">
-          <ClusterInferenceTab canDeploy={isOperatorOrAbove(role)} />
+          <ClusterInferenceTab clusterId={c.id} canDeploy={isOperatorOrAbove(role)} />
         </TabsContent>
         {showTerminal && (
           <TabsContent value="terminal">

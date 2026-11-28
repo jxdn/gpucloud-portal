@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 tool github.com/gzuidhof/tygo
 
-require github.com/jxdn/gpucloud-api v0.3.0
+require github.com/jxdn/gpucloud-api v0.4.0
 
 require (
 	github.com/fatih/structtag v1.2.0 // indirect
