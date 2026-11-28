@@ -1,13 +1,134 @@
-import { useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowLeft } from "lucide-react";
+import { isNotFound } from "@/api/errors";
+import { useCluster } from "@/api/queries";
+import { ClusterConnected } from "@/api/types";
+import { ClusterFacts } from "@/components/clusters/ClusterFacts";
+import { ClusterInferenceTab } from "@/components/clusters/ClusterInferenceTab";
+import { ClusterTerminalTab } from "@/components/clusters/ClusterTerminalTab";
+import { DeleteClusterDialog } from "@/components/clusters/DeleteClusterDialog";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { EventsCard } from "@/components/events/EventsCard";
 import { PageHeader } from "@/components/PageHeader";
-import { Placeholder } from "@/components/Placeholder";
+import { Loading } from "@/components/Spinner";
+import { StatusPill } from "@/components/StatusPill";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMe } from "@/hooks/useMe";
+import { isAdmin, isOperatorOrAbove } from "@/lib/roles";
+
+const tabs = ["overview", "inference", "terminal"] as const;
+type Tab = (typeof tabs)[number];
+
+function parseTab(v: string | null): Tab {
+  return tabs.find((t) => t === v) ?? "overview";
+}
 
 export function ClusterDetailPage() {
   const { id = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const me = useMe();
+  const cluster = useCluster(id);
+  const role = me.data?.role;
+
+  if (cluster.isPending) {
+    return <Loading />;
+  }
+  // A 404 wins over stale data: the cluster was deleted elsewhere.
+  if (!cluster.data || isNotFound(cluster.error)) {
+    return <ClusterError id={id} error={cluster.error} />;
+  }
+
+  const c = cluster.data;
+  const connected = c.status === ClusterConnected;
+  // Doc 10 §13: Terminal is admin-only, and needs a connected agent (spec 09 §11.2).
+  const showTerminal = isAdmin(role);
+  let tab = parseTab(params.get("tab"));
+  if (tab === "terminal" && (!showTerminal || !connected)) {
+    tab = "overview";
+  }
+
+  function selectTab(v: string) {
+    setParams(v === "overview" ? {} : { tab: v }, { replace: true });
+  }
+
   return (
     <>
-      <PageHeader title={<span className="font-mono">{id}</span>} description="Cluster details" />
-      <Placeholder task="T20">Overview, Inference and Terminal tabs for this cluster.</Placeholder>
+      <BackLink />
+      <PageHeader
+        title={
+          <span className="flex items-center gap-3">
+            {c.name}
+            <StatusPill status={c.status} />
+          </span>
+        }
+        description={
+          <span className="font-mono text-xs">
+            {c.id}
+            {c.kubernetesVersion && ` · Kubernetes ${c.kubernetesVersion}`}
+          </span>
+        }
+        actions={isAdmin(role) && <DeleteClusterDialog cluster={c} />}
+      />
+      {cluster.isError && (
+        <div className="mb-4">
+          <ErrorAlert error={cluster.error} title="Could not refresh this cluster" />
+        </div>
+      )}
+      <Tabs value={tab} onValueChange={selectTab}>
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="inference">Inference</TabsTrigger>
+          {showTerminal && (
+            <TabsTrigger value="terminal" disabled={!connected} title={connected ? undefined : "The agent is not connected"}>
+              Terminal
+            </TabsTrigger>
+          )}
+        </TabsList>
+        <TabsContent value="overview" className="flex min-w-0 flex-col gap-6">
+          <ClusterFacts cluster={c} />
+          <section className="flex min-w-0 flex-col gap-3">
+            <h2 className="text-sm font-semibold">Events</h2>
+            <EventsCard clusterId={c.id} />
+          </section>
+        </TabsContent>
+        <TabsContent value="inference">
+          <ClusterInferenceTab canDeploy={isOperatorOrAbove(role)} />
+        </TabsContent>
+        {showTerminal && (
+          <TabsContent value="terminal">
+            <ClusterTerminalTab />
+          </TabsContent>
+        )}
+      </Tabs>
+    </>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link to="/clusters" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="size-4" /> Clusters
+    </Link>
+  );
+}
+
+function ClusterError({ id, error }: { id: string; error: unknown }) {
+  return (
+    <>
+      <BackLink />
+      {isNotFound(error) ? (
+        <Card className="items-center border-dashed py-12 text-center shadow-none">
+          <div>
+            <p className="font-medium">Cluster not found</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              No cluster with ID <span className="font-mono">{id}</span>. It may have been deleted.
+            </p>
+          </div>
+        </Card>
+      ) : (
+        <ErrorAlert error={error} title="Could not load this cluster" />
+      )}
     </>
   );
 }

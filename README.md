@@ -58,9 +58,12 @@ committed file is stale.
 ### Layout
 
 - `src/api/`: generated types, the `fetch` wrapper (`apiFetch`, `APIError`, global 401 hook that sends the
-  browser to `/login?next=...`) and the TanStack Query client.
+  browser to `/login?next=...`), the TanStack Query client, API paths (`paths.ts`) and query hooks (`queries.ts`).
+- `src/lib/`: pure helpers (name validation mirroring `api.ValidName`, time formatting, polling intervals), unit
+  tested with `node:test`. They use relative imports with `.ts` extensions so Node can run the tests directly.
 - `src/components/ui/`: shadcn/ui components (`components.json` is set up for the shadcn CLI).
-- `src/components/layout/`: sidebar, user block and page shell. `src/pages/`: one file per route.
+- `src/components/layout/`: sidebar, user block and page shell. `src/components/clusters/` and
+  `src/components/events/`: feature components. `src/pages/`: one file per route.
 - Role-aware UI (doc 10 §13) only hides buttons and menus. The hub enforces every permission.
 
 ## Image
