@@ -81,3 +81,11 @@ export function formatExpiry(expiresAt: string | undefined, now: number = Date.n
   }
   return `in ${span(t - now)}`;
 }
+
+/**
+ * tokenClients names what a token is for. A role without kubectl (user,
+ * doc 10 §2) gets no kubectl hint.
+ */
+export function tokenClients(kubectl: boolean): string {
+  return kubectl ? "hubctl, kubectl and OpenAI-compatible clients" : "hubctl and OpenAI-compatible clients";
+}

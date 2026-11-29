@@ -27,6 +27,7 @@ import type {
   SystemStatus,
   UsageResponse,
 } from "@/api/types";
+import type { AnyEndpoint } from "@/lib/inference";
 import { clusterRefetchMs, endpointRefetchMs, listRefetchMs, waitForConnectedMs } from "@/lib/polling";
 import { usageRefetchMs } from "@/lib/usage";
 
@@ -136,23 +137,26 @@ export function useRuntimes(enabled = true) {
   });
 }
 
-/** useInferenceList lists endpoints, all or one cluster's (deleting ones included), every 5 s. */
+/**
+ * useInferenceList lists endpoints, all or one cluster's (deleting ones
+ * included), every 5 s. A user gets summaries (AnyEndpoint).
+ */
 export function useInferenceList(clusterId = "") {
   return useQuery({
     queryKey: queryKeys.inferenceList(clusterId),
-    queryFn: ({ signal }) => api.get<InferenceEndpoint[]>(inferenceListFor(clusterId), signal),
+    queryFn: ({ signal }) => api.get<AnyEndpoint[]>(inferenceListFor(clusterId), signal),
     refetchInterval: listRefetchMs,
   });
 }
 
 /**
  * useInference loads one endpoint: every 2 s while its phase changes, every
- * 10 s once Ready or Failed (spec 09 §11.2).
+ * 10 s once Ready or Failed (spec 09 §11.2). A user gets the summary.
  */
 export function useInference(id: string) {
   return useQuery({
     queryKey: queryKeys.inferenceItem(id),
-    queryFn: ({ signal }) => api.get<InferenceEndpoint>(inferencePath(id), signal),
+    queryFn: ({ signal }) => api.get<AnyEndpoint>(inferencePath(id), signal),
     enabled: id !== "",
     refetchInterval: (query) =>
       stopOnClientError(query.state.error) ? false : endpointRefetchMs(query.state.data?.phase),

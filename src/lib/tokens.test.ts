@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { expiryOptions, formatExpiry, isExpired, tokenDisplay, tokenNameError } from "./tokens.ts";
+import { expiryOptions, formatExpiry, isExpired, tokenDisplay, tokenNameError, tokenClients } from "./tokens.ts";
 
 const now = Date.parse("2026-11-28T12:00:00Z");
 const at = (ms: number) => new Date(now + ms).toISOString();
@@ -65,4 +65,11 @@ describe("expiryOptions", () => {
 
 describe("tokenDisplay", () => {
   it("shows the prefix only", () => assert.equal(tokenDisplay("abcdef123456"), "hub_pat_abcdef123456…"));
+});
+
+describe("tokenClients", () => {
+  it("mentions kubectl only to roles that have it", () => {
+    assert.match(tokenClients(true), /kubectl/);
+    assert.doesNotMatch(tokenClients(false), /kubectl/);
+  });
 });

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Eraser, Send, Square } from "lucide-react";
 import { endpointChatPath } from "@/api/paths";
-import { PhaseReady, type InferenceEndpoint } from "@/api/types";
+import { PhaseReady } from "@/api/types";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatError, streamChat, type ChatMessage } from "@/lib/chat";
 import { cn } from "@/lib/utils";
+import type { AnyEndpoint } from "@/lib/inference";
 
 interface Turn extends ChatMessage {
   /** Set on the assistant turn that was stopped or failed. */
@@ -30,7 +31,7 @@ function chatErrorText(err: unknown): string {
  * authenticated by the session cookie (doc 10 §13), and shows tokens as they
  * arrive. Stop aborts the request.
  */
-export function TryIt({ endpoint }: { endpoint: InferenceEndpoint }) {
+export function TryIt({ endpoint }: { endpoint: AnyEndpoint }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);

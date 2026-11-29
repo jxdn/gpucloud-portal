@@ -181,7 +181,12 @@ function groupKey(row: UsageRow, dim: UsageGroupBy): string {
   }
 }
 
-function describe(row: UsageRow, dim: UsageGroupBy, key: string): Omit<UsageGroup, keyof UsageCounters> {
+function describe(
+  row: UsageRow,
+  dim: UsageGroupBy,
+  key: string,
+  showCluster: boolean,
+): Omit<UsageGroup, keyof UsageCounters> {
   switch (dim) {
     case UsageByEndpoint: {
       const id = row.endpointId ?? "";
@@ -191,7 +196,7 @@ function describe(row: UsageRow, dim: UsageGroupBy, key: string): Omit<UsageGrou
       return {
         key,
         label: row.endpointName,
-        detail: row.clusterName || row.clusterId,
+        detail: showCluster ? row.clusterName || row.clusterId : undefined,
         href: `/inference/${encodeURIComponent(id)}`,
       };
     }
@@ -215,15 +220,17 @@ function describe(row: UsageRow, dim: UsageGroupBy, key: string): Omit<UsageGrou
 
 /**
  * groupRows sums rows (grouped by day and `dim`, or by `dim` alone) into one
- * row per endpoint, model, token or user, most tokens first.
+ * row per endpoint, model, token or user, most tokens first. Without
+ * `showCluster` (a role that sees no clusters), endpoints have no cluster line.
  */
-export function groupRows(rows: UsageRow[], dim: UsageDimension): UsageGroup[] {
+export function groupRows(rows: UsageRow[], dim: UsageDimension, opts: { showCluster?: boolean } = {}): UsageGroup[] {
+  const showCluster = opts.showCluster ?? true;
   const groups = new Map<string, UsageGroup>();
   for (const row of rows) {
     const key = groupKey(row, dim);
     let g = groups.get(key);
     if (!g) {
-      g = { ...describe(row, dim, key), requests: 0, errors: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+      g = { ...describe(row, dim, key, showCluster), requests: 0, errors: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 };
       groups.set(key, g);
     }
     g.requests += row.requests;

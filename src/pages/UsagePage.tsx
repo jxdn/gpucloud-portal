@@ -17,7 +17,7 @@ import { UsageSummary } from "@/components/usage/UsageSummary";
 import { UsageTable } from "@/components/usage/UsageTable";
 import { useMe } from "@/hooks/useMe";
 import { useUsageRange } from "@/hooks/useUsageRange";
-import { isAdmin } from "@/lib/roles";
+import { can } from "@/lib/roles";
 import { dimensionOptions, groupRows, meteringState, parseDimension } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,9 @@ import { cn } from "@/lib/utils";
  */
 export function UsagePage() {
   const me = useMe();
-  const admin = isAdmin(me.data?.role);
+  const admin = can(me.data?.role, "allUsage");
+  // A user sees no clusters: endpoint rows show no cluster name.
+  const showCluster = can(me.data?.role, "viewInfrastructure");
   const [params, setParams] = useSearchParams();
   const rangeState = useUsageRange();
   const dim = parseDimension(params.get("by"), admin);
@@ -147,7 +149,7 @@ export function UsagePage() {
                   {usage.data.rows.length === 0 ? (
                     <p className="py-6 text-center text-sm text-muted-foreground">No calls in this range.</p>
                   ) : (
-                    <UsageTable groups={groupRows(usage.data.rows, dim)} nameHeader={dimOption.label} />
+                    <UsageTable groups={groupRows(usage.data.rows, dim, { showCluster })} nameHeader={dimOption.label} />
                   )}
                 </CardContent>
               </Card>

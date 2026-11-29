@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useMe } from "@/hooks/useMe";
 import { actorOptions, eventTypeOptions } from "@/lib/events";
-import { isAdmin } from "@/lib/roles";
+import { can } from "@/lib/roles";
 
 /**
  * EventsPage is the global event list with filters by actor and type
@@ -26,7 +26,7 @@ export function EventsPage() {
   // Suggest actors from the unfiltered list (it is cached: EventsCard loads
   // the same query when no filter is set).
   const all = useEvents();
-  const types = eventTypeOptions(isAdmin(me.data?.role));
+  const types = eventTypeOptions(can(me.data?.role, "auditEvents"));
   if (type && !types.includes(type)) {
     types.push(type);
   }

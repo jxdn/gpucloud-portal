@@ -8,14 +8,14 @@ import { Loading } from "@/components/Spinner";
 import { Card } from "@/components/ui/card";
 import { useMe } from "@/hooks/useMe";
 import { endpointCounts } from "@/lib/inference";
-import { isAdmin } from "@/lib/roles";
+import { can } from "@/lib/roles";
 
 export function ClustersPage() {
   const me = useMe();
   const clusters = useClusters();
   const endpoints = useInferenceList();
   // Adding a cluster is admin-only (doc 10 §2); the hub enforces it too.
-  const canAdd = isAdmin(me.data?.role);
+  const canAdd = can(me.data?.role, "manageClusters");
 
   return (
     <>

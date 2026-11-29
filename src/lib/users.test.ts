@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { normalizeUsername, roles, userStatus, usernameError } from "./users.ts";
+import { normalizeUsername, roleDescription, roleTitle, roles, userStatus, usernameError } from "./users.ts";
 
 describe("usernameError", () => {
   it("accepts valid usernames after normalizing", () => {
@@ -28,5 +28,16 @@ describe("userStatus", () => {
 });
 
 describe("roles", () => {
-  it("lists the three roles, most privileged first", () => assert.deepEqual(roles, ["admin", "operator", "viewer"]));
+  it("lists the four roles, by how much infrastructure they see", () =>
+    assert.deepEqual(roles, ["admin", "operator", "viewer", "user"]));
+  it("describes every role", () => {
+    for (const r of roles) {
+      assert.ok(roleDescription[r], r);
+    }
+    assert.match(roleDescription.user, /no kubectl/);
+  });
+  it("capitalizes a role for headings", () => {
+    assert.equal(roleTitle("user"), "User");
+    assert.equal(roleTitle(""), "");
+  });
 });

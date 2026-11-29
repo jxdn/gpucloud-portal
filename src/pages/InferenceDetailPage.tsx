@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AlertCircle, ArrowLeft, Info, Loader2 } from "lucide-react";
 import { isNotFound } from "@/api/errors";
 import { useInference, useRuntimes } from "@/api/queries";
-import { PhaseDeleting, PhaseFailed, PhasePending, PhaseReady, type InferenceEndpoint } from "@/api/types";
+import { PhaseDeleting, PhaseFailed, PhasePending, PhaseReady } from "@/api/types";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { EventsCard } from "@/components/events/EventsCard";
 import { ApiExamples } from "@/components/inference/ApiExamples";
@@ -17,7 +17,8 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EndpointUsage } from "@/components/usage/EndpointUsage";
 import { useMe } from "@/hooks/useMe";
-import { isAdmin, isOperatorOrAbove } from "@/lib/roles";
+import { isFullEndpoint, type AnyEndpoint } from "@/lib/inference";
+import { can } from "@/lib/roles";
 
 const tabs = ["overview", "usage"] as const;
 type Tab = (typeof tabs)[number];
@@ -30,14 +31,18 @@ function parseTab(v: string | null): Tab {
  * InferenceDetailPage is /inference/:id (spec 09 §11.2) with an Overview
  * and a Usage tab (spec 12 §5; ?tab=usage). The Overview stays mounted
  * while hidden, so a Try it conversation survives a look at the usage.
+ * A user gets the endpoint summary (doc 10 §2): URL, model, phase, Try it
+ * and code samples, without cluster, runtime, events or delete.
  */
 export function InferenceDetailPage() {
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const me = useMe();
+  const role = me.data?.role;
+  const infra = can(role, "viewInfrastructure");
   const endpoint = useInference(id);
-  const runtimes = useRuntimes();
+  const runtimes = useRuntimes(infra);
 
   if (endpoint.isPending) {
     return <Loading />;
@@ -49,7 +54,8 @@ export function InferenceDetailPage() {
 
   const e = endpoint.data;
   const deleting = e.phase === PhaseDeleting;
-  const canDelete = isOperatorOrAbove(me.data?.role) && !deleting;
+  const full = isFullEndpoint(e);
+  const canDelete = full && can(role, "deployInference") && !deleting;
   const tab = parseTab(params.get("tab"));
 
   function selectTab(v: string) {
@@ -79,10 +85,16 @@ export function InferenceDetailPage() {
         }
         description={
           <span className="font-mono text-xs">
-            {e.id} · on{" "}
-            <Link to={`/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
-              {e.clusterName || e.clusterId}
-            </Link>
+            {e.id}
+            {full && (
+              <>
+                {" "}
+                · on{" "}
+                <Link to={`/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
+                  {e.clusterName || e.clusterId}
+                </Link>
+              </>
+            )}
           </span>
         }
         actions={canDelete && <DeleteEndpointDialog endpoint={e} onDeleted={() => navigate("/inference")} />}
@@ -96,20 +108,22 @@ export function InferenceDetailPage() {
             <TabsTrigger value="usage">Usage</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" forceMount className="flex min-w-0 flex-col gap-6 data-[state=inactive]:hidden">
-            <EndpointFacts endpoint={e} runtime={runtimes.data?.find((r) => r.id === e.runtime)} />
+            <EndpointFacts endpoint={e} runtime={full ? runtimes.data?.find((r) => r.id === e.runtime) : undefined} />
             {!deleting && (
               <div className="grid min-w-0 gap-4 xl:grid-cols-2">
                 <TryIt endpoint={e} />
                 <ApiExamples endpoint={e} />
               </div>
             )}
-            <section className="flex min-w-0 flex-col gap-3">
-              <h2 className="text-sm font-semibold">Events</h2>
-              <EventsCard endpointId={e.id} />
-            </section>
+            {infra && (
+              <section className="flex min-w-0 flex-col gap-3">
+                <h2 className="text-sm font-semibold">Events</h2>
+                <EventsCard endpointId={e.id} />
+              </section>
+            )}
           </TabsContent>
           <TabsContent value="usage">
-            <EndpointUsage endpointId={e.id} admin={isAdmin(me.data?.role)} />
+            <EndpointUsage endpointId={e.id} admin={can(role, "allUsage")} />
           </TabsContent>
         </Tabs>
       </div>
@@ -118,7 +132,8 @@ export function InferenceDetailPage() {
 }
 
 /** PhaseAlert explains a phase that is not Ready, with the hub's message. */
-function PhaseAlert({ endpoint: e }: { endpoint: InferenceEndpoint }) {
+function PhaseAlert({ endpoint: e }: { endpoint: AnyEndpoint }) {
+  const message = isFullEndpoint(e) ? e.message : undefined;
   if (e.phase === PhaseReady) {
     return null;
   }
@@ -128,8 +143,12 @@ function PhaseAlert({ endpoint: e }: { endpoint: InferenceEndpoint }) {
         <AlertCircle />
         <AlertTitle>Deployment failed</AlertTitle>
         <AlertDescription>
-          <p className="font-mono text-xs break-all">{e.message || "No details reported."}</p>
-          <p>Delete the endpoint and deploy it again with a fixed configuration.</p>
+          <p className="font-mono text-xs break-all">{message || "No details reported."}</p>
+          <p>
+            {isFullEndpoint(e)
+              ? "Delete the endpoint and deploy it again with a fixed configuration."
+              : "Ask an operator or admin to deploy it again."}
+          </p>
         </AlertDescription>
       </Alert>
     );
@@ -150,7 +169,7 @@ function PhaseAlert({ endpoint: e }: { endpoint: InferenceEndpoint }) {
       <Info />
       <AlertTitle>{e.phase === PhasePending ? "Waiting for the cluster" : "Starting"}</AlertTitle>
       <AlertDescription>
-        <p>{e.message || "The model server is not ready yet."}</p>
+        <p>{message || "The model server is not ready yet."}</p>
         <p className="text-xs text-muted-foreground">
           Downloading a model can take several minutes. This page refreshes every 2 seconds.
         </p>

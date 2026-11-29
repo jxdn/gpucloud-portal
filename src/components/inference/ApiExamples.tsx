@@ -1,19 +1,19 @@
 import { Link } from "react-router";
 import { caDownloadPath } from "@/api/paths";
 import { useSystemCA } from "@/api/queries";
-import type { InferenceEndpoint } from "@/api/types";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Loading } from "@/components/Spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { caFileName } from "@/lib/clusters";
 import { curlExample, pythonExample, tokenEnvVar } from "@/lib/examples";
+import type { AnyEndpoint } from "@/lib/inference";
 
 /**
  * ApiExamples shows copyable curl and Python (openai SDK) calls (doc 10 §13).
  * They read an API token from $HUB_TOKEN; the page never holds a token.
  */
-export function ApiExamples({ endpoint }: { endpoint: InferenceEndpoint }) {
+export function ApiExamples({ endpoint }: { endpoint: AnyEndpoint }) {
   // GET /api/v1/system/ca answers 404 when the gateway's certificate is
   // publicly trusted; then no CA file is needed.
   const ca = useSystemCA(true);

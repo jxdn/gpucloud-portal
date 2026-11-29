@@ -146,6 +146,19 @@ export interface InferenceEndpoint {
   updatedAt: string /* RFC 3339 */;
 }
 /**
+ * InferenceEndpointSummary is what GET /api/v1/inference and
+ * /api/v1/inference/{id} return to a user (doc 10 §2): enough to find and
+ * call an endpoint, without cluster or runtime details. The other roles get
+ * InferenceEndpoint.
+ */
+export interface InferenceEndpointSummary {
+  id: string;
+  name: string; // also the served model name
+  model: string; // runtime-specific, see spec 09 §8
+  phase: EndpointPhase;
+  url: string; // {public}/ep/{id}/v1
+}
+/**
  * CreateInferenceRequest is the body of POST /api/v1/inference.
  */
 export interface CreateInferenceRequest {
@@ -231,15 +244,31 @@ export interface SystemCA {
  */
 export type Role = string;
 /**
- * Roles, from most to least privileged.
+ * The global roles (doc 10 §2). They aren't a strict ladder: a user runs
+ * the platform's apps (GPU pod templates, spec 13) and calls models but sees
+ * no infrastructure, so less than a viewer, who sees clusters and endpoints
+ * and has kubectl view.
  */
 export const RoleAdmin: Role = "admin";
 /**
- * Roles, from most to least privileged.
+ * The global roles (doc 10 §2). They aren't a strict ladder: a user runs
+ * the platform's apps (GPU pod templates, spec 13) and calls models but sees
+ * no infrastructure, so less than a viewer, who sees clusters and endpoints
+ * and has kubectl view.
  */
 export const RoleOperator: Role = "operator";
 /**
- * Roles, from most to least privileged.
+ * The global roles (doc 10 §2). They aren't a strict ladder: a user runs
+ * the platform's apps (GPU pod templates, spec 13) and calls models but sees
+ * no infrastructure, so less than a viewer, who sees clusters and endpoints
+ * and has kubectl view.
+ */
+export const RoleUser: Role = "user";
+/**
+ * The global roles (doc 10 §2). They aren't a strict ladder: a user runs
+ * the platform's apps (GPU pod templates, spec 13) and calls models but sees
+ * no infrastructure, so less than a viewer, who sees clusters and endpoints
+ * and has kubectl view.
  */
 export const RoleViewer: Role = "viewer";
 /**
@@ -408,6 +437,10 @@ export const CodeForbidden = "forbidden"; // 403: role too low, or wrong install
  * Error codes used in APIError.Code.
  */
 export const CodeNoAccess = "no_access"; // 403: authenticated, but no hub role (§3.2)
+/**
+ * Error codes used in APIError.Code.
+ */
+export const CodeNoKubeAccess = "no_kube_access"; // 403 from /k8s/*: the role has no kubectl access (user, §2)
 /**
  * Error codes used in APIError.Code.
  */

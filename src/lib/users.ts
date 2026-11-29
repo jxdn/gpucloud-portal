@@ -1,15 +1,24 @@
 // Helpers for the admin users page (doc 10 §4.4, §13). Pure, unit tested.
-import { MaxUsernameLen, RoleAdmin, RoleOperator, RoleViewer, type Role, type User } from "../api/types.ts";
+import { MaxUsernameLen, RoleAdmin, RoleOperator, RoleUser, RoleViewer, type Role, type User } from "../api/types.ts";
 
-/** roles, most privileged first, for role selects. */
-export const roles: Role[] = [RoleAdmin, RoleOperator, RoleViewer];
+/**
+ * roles, for role selects. Not a ladder (doc 10 §2): a user sees less than a
+ * viewer, so the order is by how much of the infrastructure a role sees.
+ */
+export const roles: Role[] = [RoleAdmin, RoleOperator, RoleViewer, RoleUser];
 
-/** roleDescription says what a role may do (doc 10 §2). */
+/** roleDescription says what a role may do (doc 10 §2), to follow "can". */
 export const roleDescription: Record<string, string> = {
   [RoleAdmin]: "do everything, including managing clusters and users and using the web terminal",
-  [RoleOperator]: "deploy and delete inference endpoints, and use kubectl with edit rights",
-  [RoleViewer]: "view everything and call inference endpoints, and use kubectl read-only",
+  [RoleOperator]: "see the infrastructure, deploy and delete inference endpoints, and use kubectl with edit rights",
+  [RoleViewer]: "see clusters, endpoints and events, call inference endpoints, and use kubectl read-only",
+  [RoleUser]: "call inference endpoints and see their own usage and tokens, but see no clusters and have no kubectl",
 };
+
+/** roleTitle is a role's name for headings: "Operator". */
+export function roleTitle(role: Role): string {
+  return role ? role[0].toUpperCase() + role.slice(1) : role;
+}
 
 /** normalizeUsername mirrors api.NormalizeUsername: trimmed and lowercase. */
 export function normalizeUsername(s: string): string {

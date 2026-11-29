@@ -114,6 +114,15 @@ describe("groupRows", () => {
     assert.equal(groups[1].totalTokens, 30);
   });
 
+  it("leaves out the cluster for a role that sees no clusters", () => {
+    const [g] = groupRows([row({ endpointId: "ep-a", endpointName: "llama", clusterName: "gpu-1" })], "endpoint", {
+      showCluster: false,
+    });
+    assert.equal(g.label, "llama");
+    assert.equal(g.detail, undefined);
+    assert.equal(g.href, "/inference/ep-a");
+  });
+
   it("groups portal calls without a token per user", () => {
     const groups = groupRows(
       [

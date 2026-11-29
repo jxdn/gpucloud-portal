@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Loading } from "@/components/Spinner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useMe } from "@/hooks/useMe";
-import { isOperatorOrAbove } from "@/lib/roles";
+import { can } from "@/lib/roles";
 
 /** DeployInferencePage is /inference/new?clusterId= (spec 09 §11.2), operator+ (doc 10 §2). */
 export function DeployInferencePage() {
@@ -16,7 +16,7 @@ export function DeployInferencePage() {
   const clusterId = params.get("clusterId") ?? "";
   const navigate = useNavigate();
   const me = useMe();
-  const canDeploy = isOperatorOrAbove(me.data?.role);
+  const canDeploy = can(me.data?.role, "deployInference");
   const clusters = useClusters(canDeploy);
   const runtimes = useRuntimes(canDeploy);
   const create = useCreateInference();

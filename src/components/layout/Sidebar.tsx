@@ -1,27 +1,30 @@
 import type { ComponentType } from "react";
 import { NavLink } from "react-router";
-import { Activity, Boxes, ChartColumn, Cpu, KeyRound, Server, Users } from "lucide-react";
+import { Activity, Boxes, ChartColumn, Container, Cpu, Gpu, KeyRound, Server, Users } from "lucide-react";
 import type { Role } from "@/api/types";
-import { isAdmin } from "@/lib/roles";
+import { gpuPodsEnabled } from "@/flags";
+import { navFor, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-type NavItem = { to: string; label: string; icon: ComponentType<{ className?: string }> };
+type Icon = ComponentType<{ className?: string }>;
 
-const mainNav: NavItem[] = [
-  { to: "/clusters", label: "Clusters", icon: Server },
-  { to: "/inference", label: "Inference", icon: Boxes },
-  { to: "/usage", label: "Usage", icon: ChartColumn },
-  { to: "/events", label: "Events", icon: Activity },
-];
-
-const settingsNav: NavItem[] = [{ to: "/settings/tokens", label: "API tokens", icon: KeyRound }];
-
-const adminNav: NavItem[] = [{ to: "/admin/users", label: "Users", icon: Users }];
+const icons: Record<string, Icon> = {
+  "/clusters": Server,
+  "/inference": Boxes,
+  "/usage": ChartColumn,
+  "/events": Activity,
+  "/offers": Gpu,
+  "/pods": Container,
+  "/settings/tokens": KeyRound,
+  "/admin/users": Users,
+};
 
 function NavItems({ items }: { items: NavItem[] }) {
   return (
     <ul className="space-y-0.5">
-      {items.map(({ to, label, icon: Icon }) => (
+      {items.map(({ to, label }) => {
+        const Icon = icons[to] ?? Boxes;
+        return (
         <li key={to}>
           <NavLink
             to={to}
@@ -38,12 +41,16 @@ function NavItems({ items }: { items: NavItem[] }) {
             {label}
           </NavLink>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
 
-function Section({ title, items }: { title: string; items: NavItem[] }) {
+function Section({ title, items }: { title?: string; items: NavItem[] }) {
+  if (!title) {
+    return <NavItems items={items} />;
+  }
   return (
     <div>
       <p className="px-3 pb-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">{title}</p>
@@ -62,10 +69,10 @@ export function Sidebar({ role }: { role: Role | undefined }) {
         <span className="text-sm font-semibold text-sidebar-accent-foreground">NUS-IT GPU Cloud</span>
       </div>
       <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-        <NavItems items={mainNav} />
-        <Section title="Settings" items={settingsNav} />
-        {/* Hidden for non-admins (doc 10 §13); the hub still enforces admin-only routes. */}
-        {isAdmin(role) && <Section title="Admin" items={adminNav} />}
+        {/* By role (doc 10 §2, §13); the hub still enforces every route. */}
+        {navFor(role, { pods: gpuPodsEnabled }).map((s) => (
+          <Section key={s.title ?? "main"} title={s.title} items={s.items} />
+        ))}
       </nav>
     </aside>
   );

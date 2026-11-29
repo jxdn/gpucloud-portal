@@ -1,5 +1,5 @@
 import { APIError } from "./client.ts";
-import { CodeConflict, CodeForbidden, CodeLastAdmin, CodeNotFound } from "./types.ts";
+import { CodeConflict, CodeForbidden, CodeLastAdmin, CodeNoKubeAccess, CodeNotFound } from "./types.ts";
 
 /**
  * errorMessage turns a thrown value into text for the UI. Hub errors keep the
@@ -8,6 +8,9 @@ import { CodeConflict, CodeForbidden, CodeLastAdmin, CodeNotFound } from "./type
  */
 export function errorMessage(err: unknown): string {
   if (err instanceof APIError) {
+    if (err.code === CodeNoKubeAccess) {
+      return "Your role has no kubectl access.";
+    }
     if (err.status === 403 && err.code === CodeForbidden) {
       return `You don't have permission to do this (${err.message}).`;
     }

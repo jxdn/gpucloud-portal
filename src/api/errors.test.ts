@@ -12,6 +12,9 @@ describe("errorMessage", () => {
   it("explains a role 403", () => {
     assert.match(errorMessage(new APIError(403, "forbidden", "forbidden")), /don't have permission/);
   });
+  it("explains a 403 from /k8s/* for a role without kubectl", () => {
+    assert.equal(errorMessage(new APIError(403, "forbidden: no kube access", "no_kube_access")), "Your role has no kubectl access.");
+  });
   it("keeps other 403 messages as they are", () => {
     assert.equal(errorMessage(new APIError(403, "Origin not allowed", "csrf")), "Origin not allowed");
   });

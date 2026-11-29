@@ -16,7 +16,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMe } from "@/hooks/useMe";
-import { isAdmin, isOperatorOrAbove } from "@/lib/roles";
+import { can } from "@/lib/roles";
 
 const tabs = ["overview", "inference", "terminal"] as const;
 type Tab = (typeof tabs)[number];
@@ -46,7 +46,7 @@ export function ClusterDetailPage() {
   const c = cluster.data;
   const connected = c.status === ClusterConnected;
   // Doc 10 §13: Terminal is admin-only, and needs a connected agent (spec 09 §11.2).
-  const showTerminal = isAdmin(role);
+  const showTerminal = can(role, "webTerminal");
   let tab = parseTab(params.get("tab"));
   // A session that is already open stays visible if the agent drops.
   if (tab === "terminal" && (!showTerminal || (!connected && !terminalOpened))) {
@@ -76,7 +76,7 @@ export function ClusterDetailPage() {
             {c.kubernetesVersion && ` · Kubernetes ${c.kubernetesVersion}`}
           </span>
         }
-        actions={isAdmin(role) && <DeleteClusterDialog cluster={c} />}
+        actions={can(role, "manageClusters") && <DeleteClusterDialog cluster={c} />}
       />
       {cluster.isError && (
         <div className="mb-4">
@@ -101,7 +101,7 @@ export function ClusterDetailPage() {
           </section>
         </TabsContent>
         <TabsContent value="inference">
-          <ClusterInferenceTab clusterId={c.id} canDeploy={isOperatorOrAbove(role)} />
+          <ClusterInferenceTab clusterId={c.id} canDeploy={can(role, "deployInference")} />
         </TabsContent>
         {showTerminal && (terminalOpened || tab === "terminal") && (
           <TabsContent value="terminal" forceMount className="data-[state=inactive]:hidden">

@@ -15,9 +15,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
 import { isLocalUser } from "@/lib/auth";
-import { isAdmin } from "@/lib/roles";
+import { can } from "@/lib/roles";
 import { formatRelative, formatTimestamp } from "@/lib/time";
-import { roleDescription, roles, userStatus } from "@/lib/users";
+import { roleDescription, roles, roleTitle, userStatus } from "@/lib/users";
 import { cn } from "@/lib/utils";
 
 type Action =
@@ -31,7 +31,7 @@ type Action =
  */
 export function UsersPage() {
   const me = useMe();
-  const admin = isAdmin(me.data?.role);
+  const admin = can(me.data?.role, "manageUsers");
   const users = useUsers(admin);
   const [action, setAction] = useState<Action | null>(null);
 
@@ -58,6 +58,7 @@ export function UsersPage() {
       ) : (
         <UsersTable users={users.data} meId={me.data?.id} onAction={setAction} />
       )}
+      <RoleLegend />
       <UserActionDialog action={action} meId={me.data?.id} onClose={() => setAction(null)} />
     </>
   );
@@ -190,7 +191,7 @@ function UserActionDialog({ action, meId, onClose }: { action: Action | null; me
   switch (a.kind) {
     case "role":
       title = `Make ${name} ${a.role === "admin" || a.role === "operator" ? "an" : "a"} ${a.role}?`;
-      description = `${a.role[0].toUpperCase()}${a.role.slice(1)}s can ${roleDescription[a.role] ?? "…"}. ${
+      description = `${roleTitle(a.role)}s can ${roleDescription[a.role] ?? "…"}. ${
         self ? "You will be signed out." : `${name}'s sessions end; their tokens act with the new role.`
       }`;
       confirmLabel = "Change role";
@@ -247,5 +248,27 @@ function UserActionDialog({ action, meId, onClose }: { action: Action | null; me
         ) : undefined
       }
     />
+  );
+}
+
+/**
+ * RoleLegend explains the roles in one line each (doc 10 §2). They are not a
+ * ladder: a user sees less than a viewer but will run GPU pods (spec 13).
+ */
+function RoleLegend() {
+  return (
+    <section aria-labelledby="roles-heading" className="mt-6 rounded-lg border bg-card px-5 py-4">
+      <h2 id="roles-heading" className="text-sm font-semibold">
+        Roles
+      </h2>
+      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        {roles.map((r) => (
+          <div key={r} className="contents">
+            <dt className="font-medium">{roleTitle(r)}</dt>
+            <dd className="text-muted-foreground">Can {roleDescription[r]}.</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

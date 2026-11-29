@@ -18,13 +18,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { expiryOptions, formatExpiry, tokenNameError } from "@/lib/tokens";
+import { expiryOptions, formatExpiry, tokenClients, tokenNameError } from "@/lib/tokens";
 
 /**
  * CreateTokenDialog creates a personal API token and shows its secret once.
  * The secret stays in the mutation result only; closing the dialog resets it.
  */
-export function CreateTokenDialog() {
+export function CreateTokenDialog({ kubectl }: { kubectl: boolean }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [expiresIn, setExpiresIn] = useState("");
@@ -68,7 +68,7 @@ export function CreateTokenDialog() {
           <DialogDescription>
             {created
               ? `Expires ${formatExpiry(created.token.expiresAt)}. It acts with your role, whatever that is when it is used.`
-              : "For hubctl, kubectl and OpenAI-compatible clients. It acts with your role."}
+              : `For ${tokenClients(kubectl)}. It acts with your role.`}
           </DialogDescription>
         </DialogHeader>
         {created ? (

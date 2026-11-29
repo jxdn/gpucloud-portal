@@ -12,9 +12,18 @@ import { InferenceTable } from "./InferenceTable";
  * InferenceList loads and shows endpoints: all of them, or one cluster's
  * (the cluster's Inference tab).
  */
-export function InferenceList({ clusterId = "", canDeploy }: { clusterId?: string; canDeploy: boolean }) {
+export function InferenceList({
+  clusterId = "",
+  canDeploy,
+  showRuntimes = true,
+}: {
+  clusterId?: string;
+  canDeploy: boolean;
+  /** Load runtime names; off for a user, who may not list runtimes (doc 10 §2). */
+  showRuntimes?: boolean;
+}) {
   const list = useInferenceList(clusterId);
-  const runtimes = useRuntimes();
+  const runtimes = useRuntimes(showRuntimes);
   const runtimeNames = new Map((runtimes.data ?? []).map((r) => [r.id, r.displayName || r.id]));
 
   if (list.isPending) {

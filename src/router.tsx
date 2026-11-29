@@ -1,6 +1,8 @@
 import { lazy, type ComponentType } from "react";
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { HomeRedirect, RequireFeature } from "@/components/layout/RequireFeature";
+import { gpuPodsEnabled } from "@/flags";
 import { ChangePasswordPage } from "@/pages/ChangePasswordPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -9,7 +11,10 @@ import { RouteError } from "@/pages/RouteError";
 // lazyPage loads a page (a named export) in its own chunk on first visit.
 // AppLayout's Suspense shows the loading line meanwhile; a failed fetch (a
 // stale tab after a deploy) is thrown to the nearest errorElement.
-function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+function lazyPage<K extends string, P extends object = object>(
+  load: () => Promise<Record<K, ComponentType<P>>>,
+  name: K,
+) {
   return lazy(async () => ({ default: (await load())[name] }));
 }
 
@@ -24,6 +29,16 @@ const UsagePage = lazyPage(() => import("@/pages/UsagePage"), "UsagePage");
 const EventsPage = lazyPage(() => import("@/pages/EventsPage"), "EventsPage");
 const TokensPage = lazyPage(() => import("@/pages/TokensPage"), "TokensPage");
 const UsersPage = lazyPage(() => import("@/pages/UsersPage"), "UsersPage");
+const PodsPlaceholderPage = lazyPage(() => import("@/pages/PodsPlaceholderPage"), "PodsPlaceholderPage");
+
+// Pages for some roles only (doc 10 §2) are wrapped in RequireFeature: other
+// roles get "not available for your role" and the page never loads.
+const podsRoutes = gpuPodsEnabled
+  ? [
+      { path: "offers", element: <RequireFeature feature="podOffers"><PodsPlaceholderPage page="offers" /></RequireFeature> },
+      { path: "pods", element: <RequireFeature feature="ownPods"><PodsPlaceholderPage page="pods" /></RequireFeature> },
+    ]
+  : [];
 
 // Routes from spec 09 §11.2 and doc 10 §13.
 export const router = createBrowserRouter([
@@ -38,16 +53,17 @@ export const router = createBrowserRouter([
         // inside the shell, so the sidebar stays usable.
         errorElement: <RouteError fullScreen={false} />,
         children: [
-          { index: true, element: <Navigate to="/clusters" replace /> },
-          { path: "clusters", element: <ClustersPage /> },
-          { path: "clusters/:id", element: <ClusterDetailPage /> },
+          { index: true, element: <HomeRedirect /> },
+          { path: "clusters", element: <RequireFeature feature="viewInfrastructure"><ClustersPage /></RequireFeature> },
+          { path: "clusters/:id", element: <RequireFeature feature="viewInfrastructure"><ClusterDetailPage /></RequireFeature> },
           { path: "inference", element: <InferencePage /> },
-          { path: "inference/new", element: <DeployInferencePage /> },
+          { path: "inference/new", element: <RequireFeature feature="deployInference"><DeployInferencePage /></RequireFeature> },
           { path: "inference/:id", element: <InferenceDetailPage /> },
           { path: "usage", element: <UsagePage /> },
-          { path: "events", element: <EventsPage /> },
+          { path: "events", element: <RequireFeature feature="viewInfrastructure"><EventsPage /></RequireFeature> },
           { path: "settings/tokens", element: <TokensPage /> },
-          { path: "admin/users", element: <UsersPage /> },
+          { path: "admin/users", element: <RequireFeature feature="manageUsers"><UsersPage /></RequireFeature> },
+          ...podsRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],
       },

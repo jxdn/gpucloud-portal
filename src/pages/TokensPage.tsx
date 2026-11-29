@@ -10,13 +10,17 @@ import { CreateTokenDialog } from "@/components/tokens/CreateTokenDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
+import { can } from "@/lib/roles";
 import { formatRelative, formatTimestamp } from "@/lib/time";
-import { formatExpiry, isExpired, tokenDisplay } from "@/lib/tokens";
+import { formatExpiry, isExpired, tokenClients, tokenDisplay } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
 /** TokensPage (doc 10 §13): list, create and revoke your own API tokens. */
 export function TokensPage() {
+  const me = useMe();
+  const kubectl = can(me.data?.role, "kubectl");
   const tokens = useTokens();
   const [revoking, setRevoking] = useState<APIToken | null>(null);
 
@@ -24,8 +28,8 @@ export function TokensPage() {
     <>
       <PageHeader
         title="API tokens"
-        description="Personal tokens for hubctl, kubectl and OpenAI-compatible clients. A new token is shown once."
-        actions={<CreateTokenDialog />}
+        description={`Personal tokens for ${tokenClients(kubectl)}. A new token is shown once.`}
+        actions={<CreateTokenDialog kubectl={kubectl} />}
       />
       {tokens.isPending ? (
         <Loading />
