@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AlertCircle, ArrowLeft, Info, Loader2 } from "lucide-react";
 import { isNotFound } from "@/api/errors";
 import { useInference, useRuntimes } from "@/api/queries";
@@ -14,12 +14,26 @@ import { Loading } from "@/components/Spinner";
 import { StatusPill } from "@/components/StatusPill";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EndpointUsage } from "@/components/usage/EndpointUsage";
 import { useMe } from "@/hooks/useMe";
-import { isOperatorOrAbove } from "@/lib/roles";
+import { isAdmin, isOperatorOrAbove } from "@/lib/roles";
 
-/** InferenceDetailPage is /inference/:id (spec 09 §11.2). */
+const tabs = ["overview", "usage"] as const;
+type Tab = (typeof tabs)[number];
+
+function parseTab(v: string | null): Tab {
+  return tabs.find((t) => t === v) ?? "overview";
+}
+
+/**
+ * InferenceDetailPage is /inference/:id (spec 09 §11.2) with an Overview
+ * and a Usage tab (spec 12 §5; ?tab=usage). The Overview stays mounted
+ * while hidden, so a Try it conversation survives a look at the usage.
+ */
 export function InferenceDetailPage() {
   const { id = "" } = useParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const me = useMe();
   const endpoint = useInference(id);
@@ -36,6 +50,22 @@ export function InferenceDetailPage() {
   const e = endpoint.data;
   const deleting = e.phase === PhaseDeleting;
   const canDelete = isOperatorOrAbove(me.data?.role) && !deleting;
+  const tab = parseTab(params.get("tab"));
+
+  function selectTab(v: string) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === "usage") {
+          next.set("tab", v);
+        } else {
+          next.delete("tab");
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   return (
     <>
@@ -60,17 +90,28 @@ export function InferenceDetailPage() {
       <div className="flex min-w-0 flex-col gap-6">
         {endpoint.isError && <ErrorAlert error={endpoint.error} title="Could not refresh this endpoint" />}
         <PhaseAlert endpoint={e} />
-        <EndpointFacts endpoint={e} runtime={runtimes.data?.find((r) => r.id === e.runtime)} />
-        {!deleting && (
-          <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-            <TryIt endpoint={e} />
-            <ApiExamples endpoint={e} />
-          </div>
-        )}
-        <section className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-sm font-semibold">Events</h2>
-          <EventsCard endpointId={e.id} />
-        </section>
+        <Tabs value={tab} onValueChange={selectTab}>
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="usage">Usage</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview" forceMount className="flex min-w-0 flex-col gap-6 data-[state=inactive]:hidden">
+            <EndpointFacts endpoint={e} runtime={runtimes.data?.find((r) => r.id === e.runtime)} />
+            {!deleting && (
+              <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+                <TryIt endpoint={e} />
+                <ApiExamples endpoint={e} />
+              </div>
+            )}
+            <section className="flex min-w-0 flex-col gap-3">
+              <h2 className="text-sm font-semibold">Events</h2>
+              <EventsCard endpointId={e.id} />
+            </section>
+          </TabsContent>
+          <TabsContent value="usage">
+            <EndpointUsage endpointId={e.id} admin={isAdmin(me.data?.role)} />
+          </TabsContent>
+        </Tabs>
       </div>
     </>
   );

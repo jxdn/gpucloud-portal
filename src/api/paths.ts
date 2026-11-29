@@ -89,3 +89,35 @@ export function userPath(id: string): string {
 export function userResetPasswordPath(id: string): string {
   return `${userPath(id)}/reset-password`;
 }
+
+/** UsageParams are the query parameters of the usage API (spec 12 §4); dates are UTC, `to` exclusive. */
+export interface UsageParams {
+  from: string;
+  to: string;
+  groupBy: string[];
+  endpointId?: string;
+  userId?: string;
+}
+
+function usageQuery(p: UsageParams): string {
+  const q = new URLSearchParams({ from: p.from, to: p.to, groupBy: p.groupBy.join(",") });
+  if (p.endpointId) {
+    q.set("endpointId", p.endpointId);
+  }
+  if (p.userId) {
+    q.set("userId", p.userId);
+  }
+  return q.toString();
+}
+
+/** usagePath builds GET /api/v1/usage. */
+export function usagePath(p: UsageParams): string {
+  return `/api/v1/usage?${usageQuery(p)}`;
+}
+
+/** usageExportPath builds GET /api/v1/usage/export.csv with the same parameters. */
+export function usageExportPath(p: UsageParams): string {
+  return `/api/v1/usage/export.csv?${usageQuery(p)}`;
+}
+
+export const systemStatusPath = "/api/v1/system/status";

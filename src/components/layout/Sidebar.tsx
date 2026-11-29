@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { NavLink } from "react-router";
-import { Activity, Boxes, Cpu, KeyRound, Server, Users } from "lucide-react";
+import { Activity, Boxes, ChartColumn, Cpu, KeyRound, Server, Users } from "lucide-react";
 import type { Role } from "@/api/types";
 import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ type NavItem = { to: string; label: string; icon: ComponentType<{ className?: st
 const mainNav: NavItem[] = [
   { to: "/clusters", label: "Clusters", icon: Server },
   { to: "/inference", label: "Inference", icon: Boxes },
+  { to: "/usage", label: "Usage", icon: ChartColumn },
   { to: "/events", label: "Events", icon: Activity },
 ];
 

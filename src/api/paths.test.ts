@@ -7,6 +7,8 @@ import {
   inferenceListFor,
   inferencePath,
   tokenPath,
+  usageExportPath,
+  usagePath,
   userPath,
   userResetPasswordPath,
 } from "./paths.ts";
@@ -53,5 +55,15 @@ describe("auth paths", () => {
     assert.equal(tokenPath("t-1/x"), "/api/v1/tokens/t-1%2Fx");
     assert.equal(userPath("u-1"), "/api/v1/users/u-1");
     assert.equal(userResetPasswordPath("u 1"), "/api/v1/users/u%201/reset-password");
+  });
+
+  it("builds the usage and CSV export queries", () => {
+    const p = { from: "2026-11-23", to: "2026-11-30", groupBy: ["day", "endpoint"] };
+    assert.equal(usagePath(p), "/api/v1/usage?from=2026-11-23&to=2026-11-30&groupBy=day%2Cendpoint");
+    assert.equal(
+      usageExportPath({ ...p, groupBy: ["day"], endpointId: "ep-1", userId: "u-1" }),
+      "/api/v1/usage/export.csv?from=2026-11-23&to=2026-11-30&groupBy=day&endpointId=ep-1&userId=u-1",
+    );
+    assert.equal(usagePath({ ...p, endpointId: "", userId: "" }), "/api/v1/usage?from=2026-11-23&to=2026-11-30&groupBy=day%2Cendpoint");
   });
 });

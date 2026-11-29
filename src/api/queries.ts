@@ -10,7 +10,10 @@ import {
   inferencePath,
   runtimesPath,
   systemCAPath,
+  systemStatusPath,
+  usagePath,
   type EventFilter,
+  type UsageParams,
 } from "@/api/paths";
 import type {
   Cluster,
@@ -21,8 +24,11 @@ import type {
   InferenceEndpoint,
   Runtime,
   SystemCA,
+  SystemStatus,
+  UsageResponse,
 } from "@/api/types";
 import { clusterRefetchMs, endpointRefetchMs, listRefetchMs, waitForConnectedMs } from "@/lib/polling";
+import { usageRefetchMs } from "@/lib/usage";
 
 export const queryKeys = {
   clusters: ["clusters"] as const,
@@ -33,6 +39,8 @@ export const queryKeys = {
   inferenceLists: ["inference", "list"] as const,
   inferenceList: (clusterId: string) => ["inference", "list", clusterId] as const,
   inferenceItem: (id: string) => ["inference", "item", id] as const,
+  usage: (p: UsageParams) => ["usage", p] as const,
+  systemStatus: ["system", "status"] as const,
 };
 
 // stopOnClientError keeps polling through network and 5xx errors, but not
@@ -177,5 +185,30 @@ export function useDeleteInference() {
       void qc.invalidateQueries({ queryKey: queryKeys.inferenceLists });
       void qc.invalidateQueries({ queryKey: ["events"] });
     },
+  });
+}
+
+/**
+ * useUsage loads token usage (spec 12 §4), every 15 s while the tab is
+ * visible (TanStack Query pauses interval refetches in a hidden tab). With
+ * `keepPrevious`, the last result stays on screen (isPlaceholderData) while
+ * another range or filter loads.
+ */
+export function useUsage(p: UsageParams, opts: { enabled?: boolean; keepPrevious?: boolean } = {}) {
+  return useQuery({
+    queryKey: queryKeys.usage(p),
+    queryFn: ({ signal }) => api.get<UsageResponse>(usagePath(p), signal),
+    enabled: opts.enabled ?? true,
+    placeholderData: opts.keepPrevious ? (prev) => prev : undefined,
+    refetchInterval: (query) => (stopOnClientError(query.state.error) ? false : usageRefetchMs),
+  });
+}
+
+/** useSystemStatus loads which add-ons the hub has (spec 12 §5), every 30 s. */
+export function useSystemStatus() {
+  return useQuery({
+    queryKey: queryKeys.systemStatus,
+    queryFn: ({ signal }) => api.get<SystemStatus>(systemStatusPath, signal),
+    refetchInterval: 30_000,
   });
 }

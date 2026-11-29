@@ -434,6 +434,120 @@ export const CodeRateLimited = "rate_limited"; // 429, with Retry-After (§8)
 export const CodeProviderUnavailable = "provider_unavailable"; // 503 (§3.2)
 
 //////////
+// source: usage.go
+
+/**
+ * UsageGroupBy is one dimension GET /api/v1/usage can group rows by.
+ */
+export type UsageGroupBy = string;
+/**
+ * Usage group-by dimensions. A query groups by day, by one of the others,
+ * or by day and one of the others.
+ */
+export const UsageByDay: UsageGroupBy = "day";
+/**
+ * Usage group-by dimensions. A query groups by day, by one of the others,
+ * or by day and one of the others.
+ */
+export const UsageByEndpoint: UsageGroupBy = "endpoint";
+/**
+ * Usage group-by dimensions. A query groups by day, by one of the others,
+ * or by day and one of the others.
+ */
+export const UsageByModel: UsageGroupBy = "model";
+/**
+ * Usage group-by dimensions. A query groups by day, by one of the others,
+ * or by day and one of the others.
+ */
+export const UsageByUser: UsageGroupBy = "user";
+/**
+ * Usage group-by dimensions. A query groups by day, by one of the others,
+ * or by day and one of the others.
+ */
+export const UsageByToken: UsageGroupBy = "token";
+/**
+ * Usage query limits and defaults. Usage is counted per UTC day.
+ */
+export const DefaultUsageRange = 7 * 24 * 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */; // when from and/or to are missing: today and the 6 days before
+/**
+ * Usage query limits and defaults. Usage is counted per UTC day.
+ */
+export const MaxUsageRange = 400 * 24 * 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */; // to - from, after rounding to whole days
+/**
+ * UsageDayFormat is the layout of UsageRow.Day and of date-only from/to (UTC).
+ */
+export const UsageDayFormat = "2006-01-02";
+/**
+ * UsageCounters are the counters of one usage row, or of all rows.
+ */
+export interface UsageCounters {
+  requests: number /* int64 */; // calls that reached the model server through the meter
+  errors: number /* int64 */; // of those, failed calls
+  promptTokens: number /* int64 */; // input tokens
+  completionTokens: number /* int64 */; // output tokens
+  totalTokens: number /* int64 */; // promptTokens + completionTokens
+}
+/**
+ * UsageRow is one group of GET /api/v1/usage. Only the fields of the
+ * requested group-by dimensions are set.
+ */
+export interface UsageRow extends UsageCounters {
+  day?: string; // groupBy day: UTC, UsageDayFormat
+  endpointId?: string; // groupBy endpoint
+  endpointName?: string; // with endpointId, when the endpoint still exists
+  clusterId?: string; // with endpointId, when the endpoint still exists
+  clusterName?: string; // with clusterId, when the cluster still exists
+  model?: string; // groupBy model: the served model name
+  userId?: string; // groupBy user or token
+  username?: string; // with userId: "<provider>:<username>", when the user still exists
+  tokenId?: string; // groupBy token; empty for portal (session) calls
+  tokenName?: string; // with tokenId, when the token still exists
+}
+/**
+ * UsageResponse is the body of GET /api/v1/usage.
+ */
+export interface UsageResponse {
+  from: string /* RFC 3339 */; // inclusive, midnight UTC
+  to: string /* RFC 3339 */; // exclusive, midnight UTC
+  groupBy: UsageGroupBy[];
+  rows: UsageRow[]; // sorted by the group-by fields, in UsageGroupBys order
+  totals: UsageCounters;
+}
+/**
+ * UsageQuery is the query of GET /api/v1/usage and /api/v1/usage/export.csv.
+ * The JSON names are the query parameter names. Build one from a request with
+ * ParseUsageQuery, or fill it in and encode it with Values.
+ */
+export interface UsageQuery {
+  from?: string /* RFC 3339 */; // zero: To - DefaultUsageRange; rounded down to midnight UTC
+  to?: string /* RFC 3339 */; // zero: now; rounded up to midnight UTC (exclusive)
+  groupBy?: UsageGroupBy[]; // comma list in the query; empty: [day]
+  endpointId?: string;
+  userId?: string;
+  model?: string; // served model name
+}
+/**
+ * SystemStatus is the body of GET /api/v1/system/status: which add-ons the
+ * hub has and whether they work (spec 12 §2, §5).
+ */
+export interface SystemStatus {
+  litellm: LiteLLMStatus;
+}
+/**
+ * LiteLLMStatus is the state of the LiteLLM metering add-on (spec 12).
+ */
+export interface LiteLLMStatus {
+  enabled: boolean; // HUB_LITELLM_URL is set: metered calls go through LiteLLM
+  healthy: boolean; // LiteLLM answered its readiness check; when false, metered calls get 503 metering_unavailable
+  message?: string; // why it is unhealthy
+}
+/**
+ * CodeMeteringUnavailable is the OpenAI-format error code of a metered
+ * /ep call while the LiteLLM add-on is on but unreachable (503, spec 12 §2).
+ */
+export const CodeMeteringUnavailable = "metering_unavailable";
+
+//////////
 // source: validate.go
 
 /**
@@ -524,11 +638,21 @@ export const MaxTokenNameLen = 64;
 export const MaxTokenExpiresIn = 365 * 24 * 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */;
 /**
  * Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
- * not real clusters.
+ * not real clusters; they bound how much one report can make the hub store.
  */
 export const MaxAgentVersionLen = 128; // agentVersion, kubernetesVersion
 /**
  * Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
- * not real clusters.
+ * not real clusters; they bound how much one report can make the hub store.
  */
 export const MaxReportedCount = 1000000; // nodeCount, gpuAllocatable
+/**
+ * Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
+ * not real clusters; they bound how much one report can make the hub store.
+ */
+export const MaxStatusEndpoints = 1000; // entries in endpoints, and in presentEndpointIds
+/**
+ * Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
+ * not real clusters; they bound how much one report can make the hub store.
+ */
+export const MaxEndpointMessageLen = 2048; // bytes of an endpoint status message (the agent cuts at 300 characters)

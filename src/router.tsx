@@ -20,6 +20,7 @@ const ClusterDetailPage = lazyPage(() => import("@/pages/ClusterDetailPage"), "C
 const InferencePage = lazyPage(() => import("@/pages/InferencePage"), "InferencePage");
 const DeployInferencePage = lazyPage(() => import("@/pages/DeployInferencePage"), "DeployInferencePage");
 const InferenceDetailPage = lazyPage(() => import("@/pages/InferenceDetailPage"), "InferenceDetailPage");
+const UsagePage = lazyPage(() => import("@/pages/UsagePage"), "UsagePage");
 const EventsPage = lazyPage(() => import("@/pages/EventsPage"), "EventsPage");
 const TokensPage = lazyPage(() => import("@/pages/TokensPage"), "TokensPage");
 const UsersPage = lazyPage(() => import("@/pages/UsersPage"), "UsersPage");
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
           { path: "inference", element: <InferencePage /> },
           { path: "inference/new", element: <DeployInferencePage /> },
           { path: "inference/:id", element: <InferenceDetailPage /> },
+          { path: "usage", element: <UsagePage /> },
           { path: "events", element: <EventsPage /> },
           { path: "settings/tokens", element: <TokensPage /> },
           { path: "admin/users", element: <UsersPage /> },
