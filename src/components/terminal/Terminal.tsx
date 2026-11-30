@@ -1,40 +1,38 @@
-// The web shell (spec 09 §10, §11.2): xterm.js on a WebSocket to the hub.
-// Loaded lazily by ClusterTerminalTab, so xterm stays out of the main bundle.
+// The browser terminal: xterm.js on a WebSocket to the hub. The cluster web
+// shell (spec 09 §10, §11.2) and GPU pod exec (spec 13 §5.5) speak the same
+// frames: binary stdin/stdout, JSON resize, a ready frame. Loaded lazily by
+// ClusterTerminalTab and PodTerminalTab, so xterm stays out of the main bundle.
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
+import { Terminal as XTerm } from "@xterm/xterm";
 import { Plug, RotateCw, Unplug } from "lucide-react";
 import { APIError, apiFetch } from "@/api/client";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
-import { closeInfo, encodeResize, parseControl, probeInfo, shellPath, shellURL, type CloseInfo } from "@/lib/shell";
+import { closeInfo, encodeResize, parseControl, probeInfo, wsURL, type CloseInfo, type ShellTarget } from "@/lib/shell";
 import { cn } from "@/lib/utils";
 
 type ShellState =
   | { kind: "idle"; info: CloseInfo }
   | { kind: "connecting" }
-  | { kind: "connected"; cluster: string }
+  | { kind: "connected"; name: string }
   | { kind: "closed"; info: CloseInfo };
-
-const notConnected: CloseInfo = {
-  title: "The agent is not connected",
-  detail: "The terminal opens once the cluster is Connected.",
-};
 
 // The browser hides why a WebSocket upgrade failed, so ask the hub with a
 // plain GET: it answers with the same checks and a JSON error. A 401 here
 // also sends the user to the login page, through the API client's hook.
-async function probe(clusterId: string): Promise<CloseInfo> {
+async function probe(path: string, target: ShellTarget): Promise<CloseInfo> {
+  const title = target === "pod" ? "Could not open the terminal" : "Could not open the shell";
   try {
-    await apiFetch<unknown>(shellPath(clusterId));
+    await apiFetch<unknown>(path);
   } catch (err) {
     if (err instanceof APIError) {
-      return probeInfo(err.status, err.code, err.message);
+      return probeInfo(err.status, err.code, err.message, target);
     }
-    return { title: "Could not open the shell", detail: "Could not reach the hub." };
+    return { title, detail: "Could not reach the hub." };
   }
-  return { title: "Could not open the shell", detail: "The hub refused the WebSocket." };
+  return { title, detail: "The hub refused the WebSocket." };
 }
 
 const theme = {
@@ -44,14 +42,28 @@ const theme = {
   selectionBackground: "#334155",
 };
 
-export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: string; canConnect: boolean }) {
+export interface TerminalProps {
+  /** Same-origin WebSocket path, e.g. /api/v1/clusters/{id}/shell or /api/v1/pods/{id}/exec. */
+  path: string;
+  /** Picks the wording of errors. */
+  target: ShellTarget;
+  /** False while a session can't start (agent disconnected): shows idleInfo and a disabled Connect. */
+  canConnect: boolean;
+  idleInfo: CloseInfo;
+  /** The terminal's accessible name, e.g. "Cluster terminal". */
+  label: string;
+  /** Text under the terminal. */
+  footer?: ReactNode;
+}
+
+export default function Terminal({ path, target, canConnect, idleInfo, label, footer }: TerminalProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const termRef = useRef<Terminal | null>(null);
+  const termRef = useRef<XTerm | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   // attempt > 0 opens a connection; bumping it reconnects.
   const [attempt, setAttempt] = useState(canConnect ? 1 : 0);
   const [state, setState] = useState<ShellState>(
-    canConnect ? { kind: "connecting" } : { kind: "idle", info: notConnected },
+    canConnect ? { kind: "connecting" } : { kind: "idle", info: idleInfo },
   );
 
   // The terminal itself lives as long as the tab: reconnecting keeps the scrollback.
@@ -60,7 +72,7 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
     if (!host) {
       return;
     }
-    const term = new Terminal({
+    const term = new XTerm({
       cursorBlink: true,
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
       fontSize: 13,
@@ -119,7 +131,7 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
     }
     let ready = false;
     let disposed = false;
-    const ws = new WebSocket(shellURL(window.location, clusterId));
+    const ws = new WebSocket(wsURL(window.location, path));
     ws.binaryType = "arraybuffer";
     wsRef.current = ws;
 
@@ -128,7 +140,7 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
         const msg = parseControl(ev.data);
         if (msg?.type === "ready") {
           ready = true;
-          setState({ kind: "connected", cluster: msg.cluster });
+          setState({ kind: "connected", name: msg.name });
           ws.send(encodeResize(term.cols, term.rows));
           term.focus();
         }
@@ -143,10 +155,10 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
       if (disposed) {
         return;
       }
-      const info = closeInfo(ev.code, ev.reason, ready);
+      const info = closeInfo(ev.code, ev.reason, ready, target);
       setState({ kind: "closed", info });
       if (info.probe) {
-        void probe(clusterId).then((why) => {
+        void probe(path, target).then((why) => {
           if (!disposed) {
             setState({ kind: "closed", info: why });
           }
@@ -164,7 +176,7 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
       // 1000 tells the hub the browser left; it then ends the shell.
       ws.close(1000);
     };
-  }, [attempt, clusterId]);
+  }, [attempt, path, target]);
 
   function connect() {
     if (attempt > 0) {
@@ -197,7 +209,7 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
             size="sm"
             onClick={connect}
             disabled={!canConnect}
-            title={canConnect ? undefined : "The cluster's agent is not connected"}
+            title={canConnect ? undefined : idleInfo.title}
           >
             {attempt === 0 ? <Plug /> : <RotateCw />}
             {attempt === 0 ? "Connect" : "Reconnect"}
@@ -208,13 +220,10 @@ export default function ClusterTerminal({ clusterId, canConnect }: { clusterId: 
         <div
           ref={hostRef}
           className={cn("h-[min(70vh,640px)] min-h-80 w-full", state.kind === "closed" && "opacity-70")}
-          aria-label="Cluster terminal"
+          aria-label={label}
         />
       </div>
-      <p className="text-xs text-muted-foreground">
-        A restricted shell on the hub with only <span className="font-mono">kubectl</span>, acting as you with
-        cluster-admin rights. Every session is recorded in the events.
-      </p>
+      {footer && <p className="text-xs text-muted-foreground">{footer}</p>}
     </div>
   );
 }
@@ -231,7 +240,7 @@ function StatusLine({ state }: { state: ShellState }) {
       return (
         <p className="flex items-center gap-2 text-sm" role="status">
           <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-          Connected{state.cluster && <> to <span className="font-mono">{state.cluster}</span></>}
+          Connected{state.name && <> to <span className="font-mono">{state.name}</span></>}
         </p>
       );
     case "idle":

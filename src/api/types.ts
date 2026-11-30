@@ -3,6 +3,42 @@
 // Regenerate with `make gen`; never edit this file by hand.
 
 //////////
+// source: gpumodel.go
+
+/**
+ * GPUModel is a GPU model that GPU pods are offered on (spec 13 §1.2, D9).
+ */
+export type GPUModel = string;
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelA40: GPUModel = "A40";
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelH100: GPUModel = "H100";
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelH200: GPUModel = "H200";
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelB200: GPUModel = "B200";
+/**
+ * CUDAVersion is a CUDA major.minor version. Compare with AtLeast: 12.10 is
+ * later than 12.4.
+ */
+export interface CUDAVersion {
+  major: number /* int */;
+  minor: number /* int */;
+}
+
+//////////
 // source: identity.go
 
 /**
@@ -41,6 +77,324 @@ export const KubeGroupOperators = "hub:operators";
  * to the ClusterRoles cluster-admin, edit and view (doc 10 §2, §9.3).
  */
 export const KubeGroupViewers = "hub:viewers";
+/**
+ * KubeGroupUsers is the group of the user role on pod endpoints only
+ * (logs, exec, port-forward; spec 13 §5.5). No ClusterRoleBinding names
+ * it: each user's RoleBinding hub-pod-user in their own namespace binds
+ * the user, not the group (spec 13 §3.1, §4.3).
+ */
+export const KubeGroupUsers = "hub:users";
+
+//////////
+// source: pods.go
+
+/**
+ * NodeInventory is one node as the agent reports it: raw values from the
+ * node object and the GPU Feature Discovery labels. The model filter (spec
+ * 13 §1.2) is the hub's job. Nodes without the product label, or with 0
+ * GPUs allocatable, come without the GPU fields.
+ */
+export interface NodeInventory {
+  name: string;
+  ready: boolean;
+  unschedulable?: boolean; // cordoned
+  gpuProduct?: string; // raw nvidia.com/gpu.product
+  gpuMemoryMiB?: number /* int */; // nvidia.com/gpu.memory
+  gpuFamily?: string; // nvidia.com/gpu.family
+  computeMajor?: number /* int */;
+  computeMinor?: number /* int */;
+  cudaMajor?: number /* int */; // the most CUDA the driver supports: nvidia.com/cuda.runtime-version.major
+  cudaMinor?: number /* int */;
+  driverVersion?: string; // e.g. "550.54.15"
+  sharingStrategy?: string; // none | time-slicing | mps
+  gpuReplicas?: number /* int */; // nvidia.com/gpu.replicas
+  gpuAllocatable: number /* int */; // status.allocatable["nvidia.com/gpu"]
+  gpuAllocated: number /* int */; // effective nvidia.com/gpu requests of the node's live pods
+  cpuAllocatableMilli: number /* int64 */;
+  memoryAllocatableBytes: number /* int64 */;
+}
+/**
+ * StorageClassInfo is one StorageClass as the agent reports it (spec 13 §4.1).
+ */
+export interface StorageClassInfo {
+  name: string;
+  provisioner: string;
+  default?: boolean; // the is-default-class annotation
+  volumeBindingMode?: string; // Immediate | WaitForFirstConsumer
+  allowVolumeExpansion?: boolean;
+  nodeLocal?: boolean; // a hint: the provisioner is in the agent's list of node-local ones
+}
+/**
+ * PodPhase is a GPU pod's phase.
+ */
+export type PodPhase = string;
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodPending: PodPhase = "Pending";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodPulling: PodPhase = "Pulling";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodRunning: PodPhase = "Running";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodStopping: PodPhase = "Stopping";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodStopped: PodPhase = "Stopped";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodFailed: PodPhase = "Failed";
+/**
+ * Pod phases (spec 13 §4.4). The agent computes all but Deleting, which only
+ * the hub sets (between DELETE and the agent's cleanup).
+ */
+export const PodDeleting: PodPhase = "Deleting"; // hub-only; never reported by the agent
+/**
+ * PodStatus is the agent's view of one GPU pod (spec 13 §4.4).
+ */
+export interface PodStatus {
+  id: string;
+  phase: PodPhase;
+  message?: string;
+  node?: string;
+  uid?: string; // the Kubernetes pod's UID, for RestartRef
+  scheduledAt?: string /* RFC 3339 */; // PodScheduled lastTransitionTime
+  runningAt?: string /* RFC 3339 */; // the container's state.running.startedAt
+  endedAt?: string /* RFC 3339 */; // when the pod is terminating or terminated
+  restarts: number /* int */;
+  lastTermination?: string; // e.g. "OOMKilled" or "exit code 1"
+}
+/**
+ * ObjectRef names a namespaced object: a PVC tombstone in
+ * DesiredState.DeletePVCs.
+ */
+export interface ObjectRef {
+  namespace: string;
+  name: string;
+}
+/**
+ * RestartRef asks the agent to restart a GPU pod once: delete the
+ * Kubernetes pod <PodID>-0 in Namespace only if its UID is still UID, so
+ * the StatefulSet recreates it.
+ */
+export interface RestartRef {
+  namespace: string;
+  podId: string;
+  uid: string;
+}
+/**
+ * PodPort is a container port a pod exposes (spec 13 §5.1).
+ */
+export interface PodPort {
+  port: number /* int */;
+  name?: string; // DNS label of at most 15 characters with a letter (the Kubernetes port name rule); "" = "p<port>"
+  protocol?: string; // "TCP" only in P1; "" = TCP
+}
+/**
+ * PodTemplate is an app users create pods from (spec 13 §5.4): an image
+ * pinned by digest plus its defaults.
+ */
+export interface PodTemplate {
+  id: string;
+  displayName: string;
+  description: string;
+  image: string; // "" for the custom pseudo-template
+  minCuda: CUDAVersion; // {"major":12,"minor":8}; offers below it are hidden
+  minVramMiB?: number /* int */;
+  defaultDiskGiB: number /* int */;
+  minDiskGiB: number /* int */;
+  ports?: PodPort[];
+  env?: { [key: string]: string};
+  command?: string[];
+  args?: string[];
+  fsGroup?: number /* int64 */;
+  shmSizeLimit?: string; // quantity; "" = 50% of the memory limit
+  ephemeralStorage?: string; // quantity; "" = 50Gi
+  jupyter?: boolean; // the hub generates a Jupyter token for it
+  custom?: boolean; // the "custom image" pseudo-template (spec 13 D3)
+  hidden?: boolean; // not listed, e.g. mock
+}
+/**
+ * CreatePodRequest is the body of POST /api/v1/pods (spec 13 §5.5).
+ */
+export interface CreatePodRequest {
+  clusterId: string;
+  name: string;
+  template: string;
+  image?: string; // the custom template only
+  gpuProduct: string; // the exact label value from the offer
+  gpus: number /* int */;
+  diskGiB: number /* int */;
+  env?: { [key: string]: string};
+  ports?: PodPort[]; // nil = the template's
+  command?: string[]; // nil = the template's
+  args?: string[]; // nil = the template's
+}
+/**
+ * PodDesired is whether the owner wants a pod running or stopped.
+ */
+export type PodDesired = string;
+/**
+ * Desired states of a pod (spec 13 §3.2). Stopped keeps the disk and frees
+ * the GPUs.
+ */
+export const PodDesiredRunning: PodDesired = "running";
+/**
+ * Desired states of a pod (spec 13 §3.2). Stopped keeps the disk and frees
+ * the GPUs.
+ */
+export const PodDesiredStopped: PodDesired = "stopped";
+/**
+ * Pod is a GPU pod as the hub API returns it (spec 13 §5.1).
+ */
+export interface Pod {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  clusterId: string;
+  clusterName: string;
+  name: string;
+  template: string;
+  image: string;
+  model: GPUModel;
+  gpuProduct: string;
+  gpus: number /* int */;
+  diskGiB: number /* int */;
+  cpu: string; // the quantity actually requested
+  memory: string; // the quantity actually requested
+  env?: { [key: string]: string};
+  ports?: PodPort[];
+  command?: string[];
+  args?: string[];
+  desired: PodDesired;
+  phase: PodPhase;
+  message?: string;
+  node?: string;
+  orphaned?: boolean; // the owner is deleted or disabled (spec 13 D8)
+  gpuSeconds: number /* int64 */; // from the GPU-hour ledger (spec 13 §5.6)
+  scheduledAt?: string /* RFC 3339 */;
+  runningAt?: string /* RFC 3339 */;
+  jupyterToken?: string; // in owner and admin responses only
+  createdAt: string /* RFC 3339 */;
+  updatedAt: string /* RFC 3339 */;
+}
+/**
+ * GPUOffer is one card on the Offers page: the GPUs of one product (exact
+ * label), CUDA version and memory on one cluster.
+ */
+export interface GPUOffer {
+  clusterId: string;
+  clusterName: string;
+  model: GPUModel;
+  variant?: string; // "80GB HBM3", "PCIe", "NVL"
+  gpuProduct: string; // the exact label, for CreatePodRequest
+  gpuMemoryMiB: number /* int */;
+  cuda: string; // "12.4"
+  cudaMajor: number /* int */;
+  cudaMinor: number /* int */;
+  driverVersion?: string;
+  shared?: boolean; // time-slicing or MPS
+  gpuTotal: number /* int */;
+  gpuFree: number /* int */;
+  maxGpusPerPod: number /* int */; // the most free on one node
+  nodes: number /* int */;
+  cpuPerGpuMilli: number /* int64 */;
+  memoryPerGpuBytes: number /* int64 */;
+  maxDiskGiB: number /* int */;
+  storageClass?: string;
+  diskNodeLocal?: boolean; // the disk stays on the node the pod first ran on
+  unavailableReason?: string; // e.g. "no StorageClass", "agent needs re-install"
+}
+/**
+ * Offer sorts (OfferQuery.Sort).
+ */
+export const OfferSortFree = "free"; // most free GPUs first (the default)
+/**
+ * Offer sorts (OfferQuery.Sort).
+ */
+export const OfferSortVRAM = "vram"; // most GPU memory first
+/**
+ * Offer sorts (OfferQuery.Sort).
+ */
+export const OfferSortCUDA = "cuda"; // newest CUDA first
+/**
+ * OfferQuery is the query of GET /api/v1/pods/offers (spec 13 §1, §5.3),
+ * shared by the hub and hubctl and mirrored in the portal's URL. Zero
+ * fields don't filter.
+ */
+export interface OfferQuery {
+  Model: GPUModel; // model=A40|H100|H200|B200
+  GPUs: number /* int */; // gpus=: at least this many free on one node
+  VRAMMinMiB: number /* int */; // vramMin=
+  CUDAMin: CUDAVersion; // cudaMin=12.4
+  DiskMinGiB: number /* int */; // diskMin=
+  ClusterID: string; // cluster=
+  Sort: string; // sort=free|vram|cuda ("" = free)
+}
+/**
+ * ClusterPodSettings are an admin's per-cluster settings for GPU pods.
+ */
+export interface ClusterPodSettings {
+  storageClass?: string; // "" = the cluster's default class
+  maxDiskGiB: number /* int */; // 0 in a request = DefaultPodMaxDiskGiB
+  runtimeClassName?: string; // e.g. "nvidia"
+  podEgressAllowCidrs?: string[]; // internal ranges pods may reach (D10)
+  httpProxy?: string;
+  httpsProxy?: string;
+  noProxy?: string;
+}
+/**
+ * Sources of a PodEvent.
+ */
+export const PodEventSourceHub = "hub";
+/**
+ * Sources of a PodEvent.
+ */
+export const PodEventSourceKubernetes = "kubernetes";
+/**
+ * Values of PodEventList.KubernetesEvents.
+ */
+export const KubernetesEventsAvailable = "available";
+/**
+ * Values of PodEventList.KubernetesEvents.
+ */
+export const KubernetesEventsUnavailable = "unavailable"; // the cluster isn't connected or didn't answer
+/**
+ * PodEvent is one row of GET /api/v1/pods/{id}/events: a hub event of the
+ * pod, or a Kubernetes event of its pod or PVC.
+ */
+export interface PodEvent {
+  source: string; // PodEventSourceHub or PodEventSourceKubernetes
+  time: string /* RFC 3339 */;
+  type: string; // hub: pod.created, ...; kubernetes: Normal or Warning
+  reason?: string; // kubernetes: Scheduled, Pulling, FailedMount, ...
+  message: string;
+  actor?: string; // hub events
+  object?: string; // kubernetes: Pod/<name> or PersistentVolumeClaim/<name>
+  count?: number /* int */; // kubernetes: how many times it happened
+}
+/**
+ * PodEventList is the answer of GET /api/v1/pods/{id}/events: newest first,
+ * at most 200. With KubernetesEvents "unavailable", Items are hub events only.
+ */
+export interface PodEventList {
+  items: PodEvent[];
+  kubernetesEvents: string;
+}
 
 //////////
 // source: types.go
@@ -194,6 +548,7 @@ export interface Event {
   id: number /* int64 */;
   clusterId?: string;
   endpointId?: string;
+  podId?: string; // GPU pod events (spec 13 §5.5)
   type: string; // see spec 09 §6.4 and doc 10 §14
   message: string;
   actor?: string; // "local:admin", "agent:c-...", "system" (doc 10 §14)
@@ -205,8 +560,16 @@ export interface Event {
  */
 export interface DesiredState {
   revision: number /* int64 */;
-  namespace: string; // always "hub-workloads" in MVP-1
+  namespace: string; // always "hub-workloads"
   objects: unknown[]; // full K8s objects (apiVersion, kind, metadata, spec)
+  /**
+   * GPU pods (spec 13 §4.2). Empty from hubs without pods; an agent then
+   * manages hub-workloads only.
+   */
+  namespaces?: string[]; // the managed namespaces, hub-workloads included
+  deletePVCs?: ObjectRef[]; // tombstones (Destroy); PVCs are never pruned by absence
+  deleteNamespaces?: string[]; // tombstones (the user's last pod is gone)
+  restartPods?: RestartRef[]; // each restarts its pod once
 }
 /**
  * AgentStatus is what the agent reports to the hub.
@@ -220,6 +583,15 @@ export interface AgentStatus {
   applyError?: string;
   endpoints: EndpointStatus[]; // one per endpoint in the applied desired state
   presentEndpointIds: string[]; // every managed endpoint ID still found in the cluster
+  /**
+   * GPU pods (spec 13 §4.1, §4.4). Omitted by agents without pods.
+   */
+  podsSupported?: boolean; // this agent version, and its RBAC check passed
+  nodes?: NodeInventory[]; // every node, GPU fields where labelled
+  storageClasses?: StorageClassInfo[];
+  pods?: PodStatus[]; // one per pod in the applied desired state
+  presentPodIds?: string[]; // hub.local/pod-id of managed StatefulSets and PVCs still found
+  presentNamespaces?: string[]; // managed hub-u-* namespaces still found
 }
 /**
  * EndpointStatus is the agent's view of one endpoint.
@@ -421,6 +793,14 @@ export const CodeClusterNotConnected = "cluster_not_connected";
  * Error codes used in APIError.Code.
  */
 export const CodeEndpointNotReady = "endpoint_not_ready"; // 503 from /ep/{id}/*: the endpoint's phase is not Ready (spec 09 §7.4)
+/**
+ * GPU pods (spec 13 §5.5).
+ */
+export const CodePodNotRunning = "pod_not_running"; // 409: exec, logs or port-forward on a pod that isn't running (logs: or failed)
+/**
+ * Error codes used in APIError.Code.
+ */
+export const CodeTooManySessions = "too_many_sessions"; // 429, with Retry-After: the hub's pod terminal limit is reached
 /**
  * Auth (doc 10).
  */
@@ -689,3 +1069,79 @@ export const MaxStatusEndpoints = 1000; // entries in endpoints, and in presentE
  * not real clusters; they bound how much one report can make the hub store.
  */
 export const MaxEndpointMessageLen = 2048; // bytes of an endpoint status message (the agent cuts at 300 characters)
+
+//////////
+// source: validate_pods.go
+
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodGPUs = 8;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MinPodDiskGiB = 10;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodDiskGiB = 2048;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const DefaultPodMaxDiskGiB = 200; // ClusterPodSettings.MaxDiskGiB when unset
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodPorts = 10;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodEnv = 50;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodArgs = 32; // items in command, and in args
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodArgLen = 1024; // characters per command or args item
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxImageRefLen = 256;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxEgressCIDRs = 32;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxProxyURLLen = 512;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxNoProxyLen = 1024;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxGPUProductLen = 63; // a Kubernetes label value
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxStatusPods = 1000;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxStatusNodes = 5000;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxStatusStorageClasses = 100;
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPodMessageLen = 2048; // bytes of a pod status message
+/**
+ * Limits of GPU pods (spec 13 §5.1) and of the pod fields of AgentStatus.
+ */
+export const MaxPortNameLen = 15; // the Kubernetes port name rule

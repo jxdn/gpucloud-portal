@@ -29,14 +29,19 @@ const UsagePage = lazyPage(() => import("@/pages/UsagePage"), "UsagePage");
 const EventsPage = lazyPage(() => import("@/pages/EventsPage"), "EventsPage");
 const TokensPage = lazyPage(() => import("@/pages/TokensPage"), "TokensPage");
 const UsersPage = lazyPage(() => import("@/pages/UsersPage"), "UsersPage");
-const PodsPlaceholderPage = lazyPage(() => import("@/pages/PodsPlaceholderPage"), "PodsPlaceholderPage");
+const OffersPage = lazyPage(() => import("@/pages/OffersPage"), "OffersPage");
+const CreatePodPage = lazyPage(() => import("@/pages/CreatePodPage"), "CreatePodPage");
+const PodsPage = lazyPage(() => import("@/pages/PodsPage"), "PodsPage");
+const PodDetailPage = lazyPage(() => import("@/pages/PodDetailPage"), "PodDetailPage");
 
 // Pages for some roles only (doc 10 §2) are wrapped in RequireFeature: other
 // roles get "not available for your role" and the page never loads.
 const podsRoutes = gpuPodsEnabled
   ? [
-      { path: "offers", element: <RequireFeature feature="podOffers"><PodsPlaceholderPage page="offers" /></RequireFeature> },
-      { path: "pods", element: <RequireFeature feature="ownPods"><PodsPlaceholderPage page="pods" /></RequireFeature> },
+      { path: "offers", element: <RequireFeature feature="podOffers"><OffersPage /></RequireFeature> },
+      { path: "offers/create", element: <RequireFeature feature="ownPods"><CreatePodPage /></RequireFeature> },
+      { path: "pods", element: <RequireFeature feature="ownPods"><PodsPage /></RequireFeature> },
+      { path: "pods/:id", element: <RequireFeature feature="ownPods"><PodDetailPage /></RequireFeature> },
     ]
   : [];
 

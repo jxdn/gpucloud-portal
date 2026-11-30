@@ -1,27 +1,50 @@
 // Web shell protocol (spec 09 §10 step 5, hub internal/shell) and the
-// messages the Terminal tab shows. Pure functions, unit tested.
+// messages the Terminal tab shows. GPU pod exec (spec 13 §5.5) speaks the same
+// frames at /api/v1/pods/{id}/exec. Pure functions, unit tested.
 import {
   CodeClusterNotConnected,
   CodeCSRF,
   CodeForbidden,
   CodeNotFound,
   CodePasswordChangeRequired,
+  CodePodNotRunning,
   CodeRateLimited,
+  CodeTooManySessions,
 } from "../api/types.ts";
+
+/** ShellTarget is what a terminal is attached to: a cluster's kubectl shell or a GPU pod. */
+export type ShellTarget = "cluster" | "pod";
+
+type Loc = { protocol: string; host: string };
+
+/**
+ * wsURL is the WebSocket URL for a same-origin path: wss under https, ws only
+ * for http://localhost in `npm run dev`. The browser sends the session cookie
+ * and Origin; the hub checks both.
+ */
+export function wsURL(loc: Loc, path: string): string {
+  const scheme = loc.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${loc.host}${path}`;
+}
 
 /** shellPath is the same-origin path of a cluster's web shell WebSocket. */
 export function shellPath(clusterId: string): string {
   return `/api/v1/clusters/${encodeURIComponent(clusterId)}/shell`;
 }
 
-/**
- * shellURL is the WebSocket URL for a cluster's shell on the page's own
- * origin: wss under https, ws only for http://localhost in `npm run dev`.
- * The browser sends the session cookie and Origin; the hub checks both.
- */
-export function shellURL(loc: { protocol: string; host: string }, clusterId: string): string {
-  const scheme = loc.protocol === "https:" ? "wss:" : "ws:";
-  return `${scheme}//${loc.host}${shellPath(clusterId)}`;
+/** shellURL is the WebSocket URL for a cluster's shell on the page's own origin. */
+export function shellURL(loc: Loc, clusterId: string): string {
+  return wsURL(loc, shellPath(clusterId));
+}
+
+/** podExecPath is the same-origin path of a GPU pod's terminal WebSocket. */
+export function podExecPath(podId: string): string {
+  return `/api/v1/pods/${encodeURIComponent(podId)}/exec`;
+}
+
+/** podExecURL is the WebSocket URL for a pod's terminal on the page's own origin. */
+export function podExecURL(loc: Loc, podId: string): string {
+  return wsURL(loc, podExecPath(podId));
 }
 
 // The hub ignores sizes outside 1..1000 (internal/shell maxTermSize).
@@ -39,8 +62,12 @@ export function encodeResize(cols: number, rows: number): string {
   return JSON.stringify({ type: "resize", cols: clampSize(cols), rows: clampSize(rows) });
 }
 
-/** ControlMessage is a hub → browser text frame. Only "ready" exists today. */
-export type ControlMessage = { type: "ready"; cluster: string };
+/**
+ * ControlMessage is a hub → browser text frame. Only "ready" exists today:
+ * `{"type":"ready","cluster":"<name>"}` from a cluster shell,
+ * `{"type":"ready","pod":"<name>"}` from pod exec. `name` is either.
+ */
+export type ControlMessage = { type: "ready"; name: string };
 
 /**
  * parseControl decodes a hub → browser text frame. Unknown or malformed
@@ -56,9 +83,10 @@ export function parseControl(text: string): ControlMessage | undefined {
   if (!v || typeof v !== "object") {
     return undefined;
   }
-  const { type, cluster } = v as { type?: unknown; cluster?: unknown };
+  const { type, cluster, pod } = v as { type?: unknown; cluster?: unknown; pod?: unknown };
   if (type === "ready") {
-    return { type: "ready", cluster: typeof cluster === "string" ? cluster : "" };
+    const name = typeof pod === "string" ? pod : typeof cluster === "string" ? cluster : "";
+    return { type: "ready", name };
   }
   return undefined;
 }
@@ -89,10 +117,10 @@ const closeInternal = 1011;
  * for the idle timeout, the session time limit and a hub shutdown, 1011 on an
  * error, and puts the reason in the close frame (internal/shell Reason).
  */
-export function closeInfo(code: number, reason: string, ready: boolean): CloseInfo {
+export function closeInfo(code: number, reason: string, ready: boolean, target: ShellTarget = "cluster"): CloseInfo {
   const detail = reason.trim() || undefined;
   if (!ready && code === closeAbnormal) {
-    return { title: "Could not open the shell", probe: true };
+    return { title: openFailed[target], probe: true };
   }
   switch (code) {
     case closeNormal:
@@ -103,7 +131,10 @@ export function closeInfo(code: number, reason: string, ready: boolean): CloseIn
         return { title: "Closed after being idle", detail: "No input for too long (HUB_SHELL_IDLE_TIMEOUT)." };
       }
       if (detail === "session time limit reached") {
-        return { title: "Session time limit reached", detail: "Web shells last at most one hour." };
+        return {
+          title: "Session time limit reached",
+          detail: target === "pod" ? "Reconnect to start a new session." : "Web shells last at most one hour.",
+        };
       }
       if (detail === "hub shutting down") {
         return { title: "The hub is restarting", detail: "Reconnect in a moment." };
@@ -128,15 +159,75 @@ export function closeInfo(code: number, reason: string, ready: boolean): CloseIn
  * at that moment. The session limit (429) is only checked for real upgrades,
  * so 426 most likely means it was hit.
  */
-export function probeInfo(status: number, code: string | undefined, message: string): CloseInfo {
-  const title = "Could not open the shell";
+export function probeInfo(
+  status: number,
+  code: string | undefined,
+  message: string,
+  target: ShellTarget = "cluster",
+): CloseInfo {
+  return target === "pod" ? podProbeInfo(status, code, message) : clusterProbeInfo(status, code, message);
+}
+
+const openFailed: Record<ShellTarget, string> = {
+  cluster: "Could not open the shell",
+  pod: "Could not open the terminal",
+};
+
+function commonProbe(status: number, code: string | undefined): string | undefined {
   switch (true) {
     case status === 401:
-      return { title, detail: "Your session has expired. Sign in again." };
+      return "Your session has expired. Sign in again.";
     case status === 403 && code === CodePasswordChangeRequired:
-      return { title, detail: "Change your password first." };
+      return "Change your password first.";
     case status === 403 && code === CodeCSRF:
-      return { title, detail: "The hub rejected this page's origin. Open the portal at the hub's public URL." };
+      return "The hub rejected this page's origin. Open the portal at the hub's public URL.";
+  }
+  return undefined;
+}
+
+/**
+ * podProbeInfo: the hub checks sign-in, Origin, the pod (404 for anyone who
+ * is neither the owner nor an admin), that it is Running (409
+ * pod_not_running), the cluster's tunnel (503), the session limit (429
+ * too_many_sessions with Retry-After, HUB_POD_EXEC_MAX_SESSIONS); a plain GET
+ * then gets 426.
+ */
+function podProbeInfo(status: number, code: string | undefined, message: string): CloseInfo {
+  const title = openFailed.pod;
+  const common = commonProbe(status, code);
+  if (common) {
+    return { title, detail: common };
+  }
+  switch (true) {
+    case status === 403:
+      return { title, detail: "You can't open a terminal on this pod." };
+    case status === 404 || code === CodeNotFound:
+      return { title, detail: "This pod no longer exists." };
+    case code === CodePodNotRunning || status === 409:
+      return { title, detail: "The pod is not running. Start it to open a terminal." };
+    case status === 503 || code === CodeClusterNotConnected:
+      return { title, detail: "The pod's cluster is not connected to the hub. Try again once it reconnects." };
+    case code === CodeTooManySessions || status === 429 || code === CodeRateLimited:
+      return { title, detail: "Too many pod terminals are open on the hub (HUB_POD_EXEC_MAX_SESSIONS). Close one and try again." };
+    case status === 426:
+      return {
+        title,
+        detail:
+          "The hub refused the WebSocket. Usually too many pod terminals are open (HUB_POD_EXEC_MAX_SESSIONS): close " +
+          "one and try again. A proxy that blocks WebSockets has the same effect.",
+      };
+    default:
+      return { title, detail: message || `HTTP ${status}` };
+  }
+}
+
+function clusterProbeInfo(status: number, code: string | undefined, message: string): CloseInfo {
+  const title = openFailed.cluster;
+  const common = commonProbe(status, code);
+  if (common) {
+    return { title, detail: common };
+  }
+  switch (true) {
     case status === 403 && code === CodeForbidden:
       return { title, detail: "Only administrators can open the web shell." };
     case status === 404 || code === CodeNotFound:

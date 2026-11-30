@@ -16,6 +16,8 @@ const table: Record<Feature, { admin: boolean; operator: boolean; viewer: boolea
   auditEvents: { admin: true, operator: false, viewer: false, user: false },
   podOffers: { admin: true, operator: true, viewer: true, user: true },
   ownPods: { admin: true, operator: true, viewer: false, user: true },
+  allPods: { admin: true, operator: false, viewer: false, user: false },
+  podSettings: { admin: true, operator: false, viewer: false, user: false },
 };
 
 describe("can (doc 10 §2: roles are not a ladder)", () => {
@@ -26,6 +28,15 @@ describe("can (doc 10 §2: roles are not a ladder)", () => {
       }
     });
   }
+
+  it("GPU pods by role (spec 13 §1.1)", () => {
+    // A viewer sees offers but can't create pods and has no My pods.
+    assert.deepEqual([can("viewer", "podOffers"), can("viewer", "ownPods")], [true, false]);
+    // A user gets offers and their own pods, but no clusters.
+    assert.deepEqual([can("user", "podOffers"), can("user", "ownPods"), can("user", "viewInfrastructure")], [true, true, false]);
+    // Only an admin sees all pods and the cluster's pod settings.
+    assert.deepEqual([can("admin", "allPods"), can("admin", "podSettings"), can("operator", "allPods")], [true, true, false]);
+  });
 
   it("a user sees less infrastructure than a viewer", () => {
     assert.equal(can("viewer", "viewInfrastructure"), true);

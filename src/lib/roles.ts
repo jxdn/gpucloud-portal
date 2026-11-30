@@ -29,7 +29,11 @@ export type Feature =
   /** GPU pods: see the offers (spec 13; the pages are behind a feature flag for now). */
   | "podOffers"
   /** GPU pods: create and manage your own pods. */
-  | "ownPods";
+  | "ownPods"
+  /** GPU pods: every user's pods (GET /api/v1/pods?all=true), stop or destroy any of them. */
+  | "allPods"
+  /** GPU pods: a cluster's pod settings (GET/PUT /api/v1/clusters/{id}/pod-settings). */
+  | "podSettings";
 
 const everyone: Role[] = [RoleAdmin, RoleOperator, RoleUser, RoleViewer];
 
@@ -46,6 +50,8 @@ const allowed: Record<Feature, Role[]> = {
   auditEvents: [RoleAdmin],
   podOffers: everyone,
   ownPods: [RoleAdmin, RoleOperator, RoleUser],
+  allPods: [RoleAdmin],
+  podSettings: [RoleAdmin],
 };
 
 /** can reports whether `role` may use `feature`. An unknown or missing role may use nothing. */

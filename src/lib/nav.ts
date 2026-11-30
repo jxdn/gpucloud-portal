@@ -16,7 +16,7 @@ export interface NavSection {
 }
 
 export interface NavOptions {
-  /** GPU pods (spec 13): the Offers and My pods placeholders, off until P1-5. */
+  /** GPU pods (spec 13): Offers and My pods, behind VITE_FEATURE_GPU_PODS. */
   pods: boolean;
 }
 

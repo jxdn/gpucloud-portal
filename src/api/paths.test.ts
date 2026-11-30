@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  clusterPodSettingsPath,
+  podActionPath,
+  podEventsPath,
+  podOffersPath,
+  podPath,
+  podsListFor,
   clusterPath,
   endpointChatPath,
   eventsPath,
@@ -65,5 +71,17 @@ describe("auth paths", () => {
       "/api/v1/usage/export.csv?from=2026-11-23&to=2026-11-30&groupBy=day&endpointId=ep-1&userId=u-1",
     );
     assert.equal(usagePath({ ...p, endpointId: "", userId: "" }), "/api/v1/usage?from=2026-11-23&to=2026-11-30&groupBy=day%2Cendpoint");
+  });
+
+  it("builds the GPU pod paths", () => {
+    assert.equal(podsListFor(false), "/api/v1/pods");
+    assert.equal(podsListFor(true), "/api/v1/pods?all=true");
+    assert.equal(podOffersPath(new URLSearchParams()), "/api/v1/pods/offers");
+    assert.equal(podOffersPath(new URLSearchParams("model=H100&gpus=2")), "/api/v1/pods/offers?model=H100&gpus=2");
+    assert.equal(podPath("pod-abc"), "/api/v1/pods/pod-abc");
+    assert.equal(podPath("../x"), "/api/v1/pods/..%2Fx");
+    assert.equal(podActionPath("pod-abc", "restart"), "/api/v1/pods/pod-abc/restart");
+    assert.equal(podEventsPath("pod-abc"), "/api/v1/pods/pod-abc/events");
+    assert.equal(clusterPodSettingsPath("c-1"), "/api/v1/clusters/c-1/pod-settings");
   });
 });

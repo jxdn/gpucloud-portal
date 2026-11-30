@@ -121,3 +121,37 @@ export function usageExportPath(p: UsageParams): string {
 }
 
 export const systemStatusPath = "/api/v1/system/status";
+
+// GPU pods (spec 13 §5.5).
+export const podsPath = "/api/v1/pods";
+export const podOffersBase = "/api/v1/pods/offers";
+export const podTemplatesPath = "/api/v1/pods/templates";
+
+/** podsListFor lists the caller's pods, or every pod with all (admins only). */
+export function podsListFor(all: boolean): string {
+  return all ? `${podsPath}?all=true` : podsPath;
+}
+
+/** podOffersPath builds GET /api/v1/pods/offers from the filter's query string. */
+export function podOffersPath(query: URLSearchParams): string {
+  const qs = query.toString();
+  return qs ? `${podOffersBase}?${qs}` : podOffersBase;
+}
+
+export function podPath(id: string): string {
+  return `${podsPath}/${encodeURIComponent(id)}`;
+}
+
+export type PodAction = "stop" | "start" | "restart";
+
+export function podActionPath(id: string, action: PodAction): string {
+  return `${podPath(id)}/${action}`;
+}
+
+export function podEventsPath(id: string): string {
+  return `${podPath(id)}/events`;
+}
+
+export function clusterPodSettingsPath(clusterId: string): string {
+  return `${clusterPath(clusterId)}/pod-settings`;
+}

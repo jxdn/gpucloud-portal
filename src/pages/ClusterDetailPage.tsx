@@ -5,6 +5,7 @@ import { isNotFound } from "@/api/errors";
 import { useCluster } from "@/api/queries";
 import { ClusterConnected } from "@/api/types";
 import { ClusterFacts } from "@/components/clusters/ClusterFacts";
+import { ClusterPodSettingsTab } from "@/components/clusters/ClusterPodSettingsTab";
 import { ClusterInferenceTab } from "@/components/clusters/ClusterInferenceTab";
 import { ClusterTerminalTab } from "@/components/clusters/ClusterTerminalTab";
 import { DeleteClusterDialog } from "@/components/clusters/DeleteClusterDialog";
@@ -15,10 +16,11 @@ import { Loading } from "@/components/Spinner";
 import { StatusPill } from "@/components/StatusPill";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { gpuPodsEnabled } from "@/flags";
 import { useMe } from "@/hooks/useMe";
 import { can } from "@/lib/roles";
 
-const tabs = ["overview", "inference", "terminal"] as const;
+const tabs = ["overview", "inference", "terminal", "pods"] as const;
 type Tab = (typeof tabs)[number];
 
 function parseTab(v: string | null): Tab {
@@ -50,6 +52,11 @@ export function ClusterDetailPage() {
   let tab = parseTab(params.get("tab"));
   // A session that is already open stays visible if the agent drops.
   if (tab === "terminal" && (!showTerminal || (!connected && !terminalOpened))) {
+    tab = "overview";
+  }
+  // GPU pod settings (spec 13 §5.5): admins, while the GPU pods flag is on.
+  const showPodSettings = gpuPodsEnabled && can(role, "podSettings");
+  if (tab === "pods" && !showPodSettings) {
     tab = "overview";
   }
 
@@ -92,6 +99,7 @@ export function ClusterDetailPage() {
               Terminal
             </TabsTrigger>
           )}
+          {showPodSettings && <TabsTrigger value="pods">Pod settings</TabsTrigger>}
         </TabsList>
         <TabsContent value="overview" className="flex min-w-0 flex-col gap-6">
           <ClusterFacts cluster={c} />
@@ -106,6 +114,11 @@ export function ClusterDetailPage() {
         {showTerminal && (terminalOpened || tab === "terminal") && (
           <TabsContent value="terminal" forceMount className="data-[state=inactive]:hidden">
             <ClusterTerminalTab clusterId={c.id} canConnect={connected} />
+          </TabsContent>
+        )}
+        {showPodSettings && (
+          <TabsContent value="pods">
+            <ClusterPodSettingsTab clusterId={c.id} />
           </TabsContent>
         )}
       </Tabs>

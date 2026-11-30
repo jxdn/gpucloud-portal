@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { closeInfo, encodeResize, parseControl, probeInfo, shellPath, shellURL } from "./shell.ts";
+import { closeInfo, encodeResize, parseControl, podExecPath, podExecURL, probeInfo, shellPath, shellURL, wsURL } from "./shell.ts";
 
 describe("shellPath and shellURL", () => {
   it("encodes the cluster ID", () => {
@@ -11,6 +11,16 @@ describe("shellPath and shellURL", () => {
   it("uses wss under https and ws only under http", () => {
     assert.equal(shellURL({ protocol: "https:", host: "hub.example:8443" }, "c-1"), "wss://hub.example:8443/api/v1/clusters/c-1/shell");
     assert.equal(shellURL({ protocol: "http:", host: "localhost:5173" }, "c-1"), "ws://localhost:5173/api/v1/clusters/c-1/shell");
+  });
+});
+
+describe("podExecPath and podExecURL", () => {
+  it("points at the pod's exec WebSocket", () => {
+    assert.equal(podExecPath("pod-k3jax2m4pq"), "/api/v1/pods/pod-k3jax2m4pq/exec");
+    assert.equal(podExecPath("a/b"), "/api/v1/pods/a%2Fb/exec");
+    assert.equal(podExecURL({ protocol: "https:", host: "hub.example" }, "pod-1"), "wss://hub.example/api/v1/pods/pod-1/exec");
+    assert.equal(podExecURL({ protocol: "http:", host: "127.0.0.1:5173" }, "pod-1"), "ws://127.0.0.1:5173/api/v1/pods/pod-1/exec");
+    assert.equal(wsURL({ protocol: "https:", host: "h" }, "/x"), "wss://h/x");
   });
 });
 
@@ -28,8 +38,9 @@ describe("encodeResize", () => {
 
 describe("parseControl", () => {
   it("reads the ready frame", () => {
-    assert.deepEqual(parseControl('{"type":"ready","cluster":"edge-1"}'), { type: "ready", cluster: "edge-1" });
-    assert.deepEqual(parseControl('{"type":"ready"}'), { type: "ready", cluster: "" });
+    assert.deepEqual(parseControl('{"type":"ready","cluster":"edge-1"}'), { type: "ready", name: "edge-1" });
+    assert.deepEqual(parseControl('{"type":"ready","pod":"jl-1"}'), { type: "ready", name: "jl-1" });
+    assert.deepEqual(parseControl('{"type":"ready"}'), { type: "ready", name: "" });
   });
 
   it("ignores unknown and malformed frames", () => {
@@ -80,5 +91,20 @@ describe("probeInfo", () => {
   it("falls back to the hub's message, then the status", () => {
     assert.equal(detail(500, "internal", "boom"), "boom");
     assert.equal(detail(502), "HTTP 502");
+  });
+
+  it("explains pod exec refusals", () => {
+    const pod = (status: number, code?: string, msg = "") => probeInfo(status, code, msg, "pod");
+    assert.equal(pod(404, "not_found").title, "Could not open the terminal");
+    assert.match(pod(404, "not_found").detail ?? "", /pod no longer exists/);
+    assert.match(pod(409, "pod_not_running").detail ?? "", /not running/);
+    assert.match(pod(503, "cluster_not_connected").detail ?? "", /cluster is not connected/);
+    assert.match(pod(429, "too_many_sessions").detail ?? "", /Too many pod terminals.*HUB_POD_EXEC_MAX_SESSIONS/);
+    assert.match(pod(429, "rate_limited").detail ?? "", /Too many pod terminals/);
+    assert.match(pod(426).detail ?? "", /HUB_POD_EXEC_MAX_SESSIONS/);
+    assert.match(pod(401).detail ?? "", /session has expired/);
+    assert.match(pod(403, "csrf").detail ?? "", /origin/);
+    assert.equal(pod(500, "internal", "boom").detail, "boom");
+    assert.deepEqual(closeInfo(1006, "", false, "pod"), { title: "Could not open the terminal", probe: true });
   });
 });

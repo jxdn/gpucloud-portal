@@ -172,6 +172,29 @@ export function parseRetryAfter(v: string | null): number | undefined {
   return Number(v.trim());
 }
 
+/**
+ * apiStream opens a streamed GET (pod logs) and returns the response for its
+ * body reader. Errors are thrown as APIError, with the same 401 and
+ * password-change hooks as apiFetch.
+ */
+export async function apiStream(path: string, signal?: AbortSignal): Promise<Response> {
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    throw new Error(`apiStream: path must be a same-origin absolute path, got ${path}`);
+  }
+  const res = await fetch(path, { headers: { Accept: "text/plain" }, credentials: "same-origin", signal });
+  if (!res.ok) {
+    const err = parseError(res, await res.text());
+    if (res.status === 401) {
+      onUnauthorized();
+    }
+    if (res.status === 403 && err.code === CodePasswordChangeRequired) {
+      onPasswordChangeRequired();
+    }
+    throw err;
+  }
+  return res;
+}
+
 /** api is a small convenience layer over apiFetch. */
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => apiFetch<T>(path, { signal }),
