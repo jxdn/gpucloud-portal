@@ -6,6 +6,7 @@ import { usePod, usePodTemplates } from "@/api/podQueries";
 import { PodRunning } from "@/api/types";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { PageHeader } from "@/components/PageHeader";
+import { OpenPodButtons } from "@/components/pods/OpenPodButtons";
 import { PodActionButtons } from "@/components/pods/PodActionButtons";
 import { PodPill } from "@/components/pods/PodPill";
 import { PodEventsList, PodLogs, PodOverview, PodTerminalTab } from "@/components/pods/PodTabs";
@@ -80,7 +81,12 @@ export function PodDetailPage() {
             {p.message && <span className="block">{p.message}</span>}
           </>
         }
-        actions={<PodActionButtons pod={p} destroy />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OpenPodButtons pod={p} />
+            <PodActionButtons pod={p} destroy />
+          </div>
+        }
       />
       {pod.isError && <ErrorAlert title="Could not refresh the pod" error={pod.error} />}
       <Tabs value={tab} onValueChange={selectTab}>

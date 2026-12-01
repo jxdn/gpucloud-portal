@@ -168,3 +168,8 @@ export function billingUsagePath(query: URLSearchParams, csv = false): string {
 export function billingStatementPath(month: string): string {
   return `/api/v1/billing/statements?${new URLSearchParams({ month })}`;
 }
+
+/** podLinksPath is POST /api/v1/pods/{id}/links: a one-time browser link to a pod port (spec 13 §10.2). */
+export function podLinksPath(id: string): string {
+  return `${podPath(id)}/links`;
+}

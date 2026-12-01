@@ -15,6 +15,7 @@ import {
   MaxPodGPUs,
   MaxPodPorts,
   MinPodDiskGiB,
+  PathKeep,
   OfferSortCUDA,
   OfferSortFree,
   OfferSortVRAM,
@@ -581,7 +582,8 @@ export interface PodFormValues {
   diskGiB: number;
   image: string;
   env: { key: string; value: string }[];
-  ports: { port: string; name: string }[];
+  /** pathMode: "" (strip the /p/ prefix, the default) or "keep" (spec 13 §10.2). */
+  ports: { port: string; name: string; pathMode: string }[];
   command: string;
   args: string;
 }
@@ -595,7 +597,7 @@ export function initialPodForm(t: PodTemplate | undefined, random: () => number 
     diskGiB: t?.defaultDiskGiB ?? MinPodDiskGiB,
     image: "",
     env: [],
-    ports: (t?.ports ?? []).map((p) => ({ port: String(p.port), name: p.name ?? "" })),
+    ports: (t?.ports ?? []).map((p) => ({ port: String(p.port), name: p.name ?? "", pathMode: p.pathMode === PathKeep ? PathKeep : "" })),
     command: "",
     args: "",
   };
@@ -661,7 +663,11 @@ export function buildPodRequest(
     if (e) {
       errors.ports ??= e;
     }
-    ports.push(r.name ? { port: n, name: r.name } : { port: n });
+    const port: PodPort = r.name ? { port: n, name: r.name } : { port: n };
+    if (r.pathMode === PathKeep) {
+      port.pathMode = PathKeep;
+    }
+    ports.push(port);
   }
   const command = splitLines(v.command);
   const args = splitLines(v.args);

@@ -7,6 +7,7 @@ import {
   podActionPath,
   podEventsPath,
   podOffersPath,
+  podLinksPath,
   podPath,
   podsListFor,
   clusterPath,
@@ -84,6 +85,7 @@ describe("auth paths", () => {
     assert.equal(podPath("../x"), "/api/v1/pods/..%2Fx");
     assert.equal(podActionPath("pod-abc", "restart"), "/api/v1/pods/pod-abc/restart");
     assert.equal(podEventsPath("pod-abc"), "/api/v1/pods/pod-abc/events");
+    assert.equal(podLinksPath("pod-abc"), "/api/v1/pods/pod-abc/links");
     assert.equal(clusterPodSettingsPath("c-1"), "/api/v1/clusters/c-1/pod-settings");
   });
 

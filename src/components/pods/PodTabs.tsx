@@ -7,6 +7,7 @@ import type { Pod } from "@/api/types";
 import { CodeBlock } from "@/components/CodeBlock";
 import { CopyButton } from "@/components/CopyButton";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { OpenPodButtons, useLinksDisabled } from "@/components/pods/OpenPodButtons";
 import { Loading } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,13 +35,14 @@ export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
   const ports = pod.ports ?? [];
   const env = Object.entries(pod.env ?? {});
   const currency = useBillingPrices().data?.currency;
+  const linksDisabled = useLinksDisabled();
   const facts: [string, React.ReactNode][] = [
     ["Image", <span className="font-mono text-xs break-all">{pod.image}</span>],
     ["Template", pod.template],
     ["GPUs", `${pod.gpus} × ${pod.model} (${pod.gpuProduct})`],
     ["CPU / memory", `${pod.cpu} / ${pod.memory}`],
     ["Disk", `${pod.diskGiB} GiB at /workspace`],
-    ["Ports", ports.length ? ports.map((p) => (p.name ? `${p.port} (${p.name})` : p.port)).join(", ") : "—"],
+    ["Ports", ports.length ? ports.map((p) => `${p.name ? `${p.port} (${p.name})` : p.port}${p.pathMode === "keep" ? ", keeps the /p/ prefix" : ""}`).join("; ") : "—"],
     ["Env", env.length ? env.map(([k, v]) => `${k}=${maskValue(v)}`).join("  ") : "—"],
     ["Created", formatTimestamp(pod.createdAt)],
     ["Scheduled", pod.scheduledAt ? formatTimestamp(pod.scheduledAt) : "—"],
@@ -82,6 +84,15 @@ export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
             <p className="text-sm text-muted-foreground">
               With <span className="font-mono">hubctl</span> signed in to this hub:
             </p>
+            {ports.length > 0 && !linksDisabled && (
+              <div className="grid gap-1.5">
+                <OpenPodButtons pod={pod} />
+                <p className="text-xs text-muted-foreground">
+                  Opens on <span className="font-mono">https://{window.location.hostname}:8444/p/…</span>. Apps must support a
+                  base path or use relative links (Jupyter, code-server and most dashboards do).
+                </p>
+              </div>
+            )}
             <CodeBlock code={connectCommands(pod.name, ports).join("\n")} label="hubctl commands" />
             {jupyter && pod.jupyterToken && <JupyterLink token={pod.jupyterToken} />}
           </CardContent>

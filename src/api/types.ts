@@ -181,6 +181,73 @@ export interface Statement {
 }
 
 //////////
+// source: external.go
+
+/**
+ * Limits of an external endpoint's fields.
+ */
+export const MaxUpstreamURLLen = 2048;
+/**
+ * Limits of an external endpoint's fields.
+ */
+export const MaxAPIKeyLen = 4096;
+/**
+ * ExternalHealth is the result of the hub's periodic GET {upstreamURL}/models.
+ */
+export type ExternalHealth = string;
+/**
+ * External endpoint health states.
+ */
+export const ExternalHealthUnknown: ExternalHealth = "unknown"; // not checked yet since the hub started
+/**
+ * External endpoint health states.
+ */
+export const ExternalHealthReachable: ExternalHealth = "reachable";
+/**
+ * External endpoint health states.
+ */
+export const ExternalHealthUnreachable: ExternalHealth = "unreachable";
+/**
+ * ExternalEndpoint is an external endpoint as admins see it. The API key is
+ * write-only: HasAPIKey says whether one is set.
+ */
+export interface ExternalEndpoint {
+  id: string; // "ext-" + 10 base32 characters
+  name: string;
+  displayName?: string;
+  upstreamURL: string; // base URL, up to and including /v1
+  model: string; // the upstream model ID
+  hasAPIKey: boolean;
+  url: string; // {public}/ep/{id}/v1, what clients use
+  health: ExternalHealth;
+  healthMessage?: string;
+  checkedAt?: string /* RFC 3339 */;
+  createdAt: string /* RFC 3339 */;
+}
+/**
+ * ExternalEndpointSummary is what everyone who may call inference sees of
+ * an external endpoint: no upstream URL.
+ */
+export interface ExternalEndpointSummary {
+  id: string;
+  name: string;
+  displayName?: string;
+  model: string;
+  url: string;
+  health: ExternalHealth;
+}
+/**
+ * CreateExternalEndpointRequest is the body of POST /api/v1/external-endpoints.
+ */
+export interface CreateExternalEndpointRequest {
+  name: string;
+  displayName?: string;
+  upstreamURL: string;
+  model: string;
+  apiKey?: string; // optional; never returned
+}
+
+//////////
 // source: gpumodel.go
 
 /**
@@ -381,6 +448,40 @@ export interface PodPort {
   port: number /* int */;
   name?: string; // DNS label of at most 15 characters with a letter (the Kubernetes port name rule); "" = "p<port>"
   protocol?: string; // "TCP" only in P1; "" = TCP
+  /**
+   * PathMode is how a browser link's path reaches the app (spec 13 §10.2):
+   * PathStrip ("" too) sends what follows /p/<podId>/<port>/; PathKeep
+   * sends the whole p/<podId>/<port>/... path, for apps with a base path.
+   */
+  pathMode?: string;
+}
+/**
+ * PodPort path modes (spec 13 §10.2).
+ */
+export const PathStrip = "strip";
+/**
+ * PodPort path modes (spec 13 §10.2).
+ */
+export const PathKeep = "keep";
+/**
+ * CreatePodLinkRequest is the body of POST /api/v1/pods/{id}/links: a
+ * browser link to one of the pod's declared ports (owner only).
+ */
+export interface CreatePodLinkRequest {
+  port: number /* int */;
+}
+/**
+ * PodLinkTicketTTL is how long a link's one-time ticket is valid.
+ */
+export const PodLinkTicketTTL = 60 * 1000000000 /* time.Second, in nanoseconds like Go time.Duration */;
+/**
+ * PodLink is a one-time browser link on the hub's pods origin
+ * (https://<host>:8444/p/<podId>/<port>/_hub/auth?ticket=...). Opening it
+ * sets a 12-hour cookie for that pod and port and redirects to the app.
+ */
+export interface PodLink {
+  url: string;
+  expiresAt: string /* RFC 3339 */; // the ticket's; open it before then
 }
 /**
  * PodTemplate is an app users create pods from (spec 13 §5.4): an image
@@ -987,6 +1088,10 @@ export const CodePodNotRunning = "pod_not_running"; // 409: exec, logs or port-f
  * Error codes used in APIError.Code.
  */
 export const CodeTooManySessions = "too_many_sessions"; // 429, with Retry-After: the hub's pod terminal limit is reached
+/**
+ * Error codes used in APIError.Code.
+ */
+export const CodeLinksDisabled = "links_disabled"; // 404: browser links are off (no HUB_PODS_PUBLIC_URL)
 /**
  * Auth (doc 10).
  */

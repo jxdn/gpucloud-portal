@@ -5,6 +5,7 @@ import { usePods } from "@/api/podQueries";
 import { PodRunning, PodDeleting } from "@/api/types";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { PageHeader } from "@/components/PageHeader";
+import { OpenPodButtons } from "@/components/pods/OpenPodButtons";
 import { PodActionButtons } from "@/components/pods/PodActionButtons";
 import { PodPill } from "@/components/pods/PodPill";
 import { Loading } from "@/components/Spinner";
@@ -118,6 +119,7 @@ export function PodsPage() {
                     <TableCell>
                       {!deleting && (
                         <div className="flex flex-nowrap justify-end gap-2">
+                          {p.phase === PodRunning && <OpenPodButtons pod={p} size="xs" className="flex-nowrap" />}
                           <PodActionButtons pod={p} only={["stop", "start"]} />
                           {p.phase === PodRunning && (
                             <Button asChild variant="outline" size="icon" className="size-8" title="Open terminal">

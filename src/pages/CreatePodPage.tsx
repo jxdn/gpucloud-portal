@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   buildPodRequest,
@@ -29,6 +30,7 @@ import {
   type PodFormValues,
 } from "@/lib/pods";
 import { currentPrice, diskChargeNote } from "@/lib/billing";
+import { pathModeChoices, usesKeep } from "@/lib/podLinks";
 import { formatMicros, hourlyEstimateMicros } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -200,12 +202,21 @@ function CreatePodForm({ offer, templates }: { offer: GPUOffer; templates: PodTe
           title="Ports"
           error={shown.ports}
           rows={v.ports}
-          add={() => set("ports", [...v.ports, { port: "", name: "" }])}
+          cols="grid-cols-[6rem_minmax(0,1fr)_minmax(0,1.3fr)_auto]"
+          hint="Path: how a browser link's /p/<pod>/<port>/ prefix reaches the app. Use Keep only if the app has a base-path setting."
+          add={() => set("ports", [...v.ports, { port: "", name: "", pathMode: "" }])}
           remove={(i) => set("ports", v.ports.filter((_, j) => j !== i))}
           render={(r, i) => (
             <>
               <Input aria-label="Port" placeholder="8000" inputMode="numeric" value={r.port} onChange={(e) => set("ports", v.ports.map((x, j) => (j === i ? { ...x, port: e.target.value } : x)))} />
               <Input aria-label="Port name" placeholder="name (optional)" value={r.name} spellCheck={false} onChange={(e) => set("ports", v.ports.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <NativeSelect aria-label="Path" value={r.pathMode} onChange={(e) => set("ports", v.ports.map((x, j) => (j === i ? { ...x, pathMode: e.target.value } : x)))}>
+                {pathModeChoices.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </NativeSelect>
             </>
           )}
         />
@@ -231,6 +242,9 @@ function CreatePodForm({ offer, templates }: { offer: GPUOffer; templates: PodTe
         <div>
           <p className="mb-1.5 text-sm font-medium">Same pod from the command line</p>
           <CodeBlock code={podCreateCommand(request, offer.clusterName || offer.clusterId)} label="hubctl command" />
+          {usesKeep(request.ports) && (
+            <p className="mt-1.5 text-xs text-muted-foreground">Path modes aren't settable from hubctl yet; this command strips the prefix.</p>
+          )}
         </div>
       </div>
 
@@ -282,6 +296,8 @@ function FormField({ id, label, error, children }: { id: string; label: string; 
 
 function Rows<T>({
   title,
+  hint,
+  cols = "grid-cols-[1fr_1fr_auto]",
   rows,
   error,
   add,
@@ -289,6 +305,8 @@ function Rows<T>({
   render,
 }: {
   title: string;
+  hint?: string;
+  cols?: string;
   rows: T[];
   error?: string;
   add: () => void;
@@ -299,7 +317,7 @@ function Rows<T>({
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-medium">{title}</legend>
       {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+        <div key={i} className={cn("grid gap-2", cols)}>
           {render(r, i)}
           <Button type="button" variant="ghost" size="icon" aria-label={`Remove row ${i + 1}`} onClick={() => remove(i)}>
             <X />
@@ -307,6 +325,7 @@ function Rows<T>({
         </div>
       ))}
       <FieldError text={error} />
+      {hint && rows.length > 0 && <p className="text-xs text-muted-foreground">{hint}</p>}
       <Button type="button" variant="outline" size="sm" className="w-fit" onClick={add}>
         <Plus /> Add
       </Button>

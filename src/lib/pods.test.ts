@@ -375,14 +375,14 @@ describe("buildPodRequest", () => {
 
   it("starts from the template", () => {
     const v = initialPodForm(tmpl, () => 0);
-    assert.deepEqual(v, { name: "jupyter-pytorch-aaaa", template: "jupyter-pytorch", gpus: 1, diskGiB: 50, image: "", env: [], ports: [{ port: "8888", name: "jupyter" }], command: "", args: "" });
+    assert.deepEqual(v, { name: "jupyter-pytorch-aaaa", template: "jupyter-pytorch", gpus: 1, diskGiB: 50, image: "", env: [], ports: [{ port: "8888", name: "jupyter", pathMode: "" }], command: "", args: "" });
     const { request, errors } = buildPodRequest(v, offer, tmpl);
     assert.deepEqual(errors, {});
     assert.deepEqual(request, { clusterId: "c-1", name: "jupyter-pytorch-aaaa", template: "jupyter-pytorch", gpuProduct: "NVIDIA-H100-80GB-HBM3", gpus: 1, diskGiB: 50, ports: [{ port: 8888, name: "jupyter" }] });
   });
 
   it("checks every field", () => {
-    const v = { ...initialPodForm(tmpl), name: "Bad", gpus: 5, diskGiB: 10, env: [{ key: "NVIDIA_X", value: "1" }], ports: [{ port: "70000", name: "" }], command: "a\n".repeat(33) };
+    const v = { ...initialPodForm(tmpl), name: "Bad", gpus: 5, diskGiB: 10, env: [{ key: "NVIDIA_X", value: "1" }], ports: [{ port: "70000", name: "", pathMode: "" }], command: "a\n".repeat(33) };
     const { errors } = buildPodRequest(v, offer, { ...tmpl, custom: true });
     assert.deepEqual(Object.keys(errors).sort(), ["command", "diskGiB", "env", "gpus", "image", "name", "ports"]);
     assert.equal(errors.gpus, "1 to 4");
@@ -397,5 +397,22 @@ describe("buildPodRequest", () => {
     assert.deepEqual(request.env, { A: "1" });
     assert.deepEqual(request.command, ["python", "-m x"]);
     assert.equal(request.ports, undefined);
+  });
+});
+
+describe("pathMode (spec 13 §10.2)", () => {
+  const offer = { clusterId: "c-1", gpuProduct: "NVIDIA-H100-80GB-HBM3", maxGpusPerPod: 4, maxDiskGiB: 200 };
+  const tmpl = { id: "code", displayName: "", description: "", image: "x", minCuda: { major: 12, minor: 4 }, defaultDiskGiB: 50, minDiskGiB: 20, ports: [{ port: 8080, name: "code", pathMode: "keep" }, { port: 6006 }] };
+
+  it("takes the template's modes and sends keep only", () => {
+    const v = initialPodForm(tmpl, () => 0);
+    assert.deepEqual(v.ports, [{ port: "8080", name: "code", pathMode: "keep" }, { port: "6006", name: "", pathMode: "" }]);
+    const { request } = buildPodRequest(v, offer, tmpl);
+    assert.deepEqual(request.ports, [{ port: 8080, name: "code", pathMode: "keep" }, { port: 6006 }]);
+  });
+
+  it("strips by default", () => {
+    const v = { ...initialPodForm(tmpl), ports: [{ port: "7860", name: "", pathMode: "" }] };
+    assert.deepEqual(buildPodRequest(v, offer, tmpl).request.ports, [{ port: 7860 }]);
   });
 });

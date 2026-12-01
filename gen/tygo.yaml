@@ -9,6 +9,7 @@ packages:
       time.Time: string /* RFC 3339 */
       json.RawMessage: unknown
       time.Hour: 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */
+      time.Second: 1000000000 /* time.Second, in nanoseconds like Go time.Duration */
     frontmatter: |
       // Source: github.com/jxdn/gpucloud-api/api at the version in GPUCLOUD_API_VERSION.
       // Regenerate with `make gen`; never edit this file by hand.
