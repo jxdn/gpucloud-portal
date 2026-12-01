@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { OpenPodButtons } from "@/components/pods/OpenPodButtons";
 import { PodActionButtons } from "@/components/pods/PodActionButtons";
 import { PodPill } from "@/components/pods/PodPill";
+import { PodSSHCopy } from "@/components/pods/PodSSHBox";
 import { Loading } from "@/components/Spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ export function PodsPage() {
                       {!deleting && (
                         <div className="flex flex-nowrap justify-end gap-2">
                           {p.phase === PodRunning && <OpenPodButtons pod={p} size="xs" className="flex-nowrap" />}
+                          {p.phase === PodRunning && <PodSSHCopy pod={p} />}
                           <PodActionButtons pod={p} only={["stop", "start"]} />
                           {p.phase === PodRunning && (
                             <Button asChild variant="outline" size="icon" className="size-8" title="Open terminal">

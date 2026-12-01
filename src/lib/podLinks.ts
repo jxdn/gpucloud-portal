@@ -14,12 +14,19 @@ export interface OpenButtons {
 }
 
 /**
- * openButtons: only the owner gets them (an admin looking at another user's
- * pod uses port-forward), only for declared ports, not once the hub said
- * links are off, and enabled only while the pod is Running.
+ * openButtons: only when the hub has links (`/system/status` pods.linksEnabled;
+ * undefined while it loads, so nothing flickers), only the owner (an admin
+ * looking at another user's pod uses port-forward), only for declared ports,
+ * and enabled only while the pod is Running. `linksDisabled` is the fallback
+ * for a stale status: the hub answered links_disabled to a click.
  */
-export function openButtons(pod: Pick<Pod, "ownerId" | "phase" | "ports">, meId: string | undefined, linksDisabled: boolean): OpenButtons {
-  if (!meId || pod.ownerId !== meId || linksDisabled || (pod.ports ?? []).length === 0) {
+export function openButtons(
+  pod: Pick<Pod, "ownerId" | "phase" | "ports">,
+  meId: string | undefined,
+  linksEnabled: boolean | undefined,
+  linksDisabled = false,
+): OpenButtons {
+  if (!linksEnabled || linksDisabled || !meId || pod.ownerId !== meId || (pod.ports ?? []).length === 0) {
     return { show: false, enabled: false };
   }
   return pod.phase === PodRunning ? { show: true, enabled: true } : { show: true, enabled: false, reason: "Start the pod to open it" };
@@ -28,6 +35,11 @@ export function openButtons(pod: Pick<Pod, "ownerId" | "phase" | "ports">, meId:
 /** portLabel is a port's name, or its number. */
 export function portLabel(p: Pick<PodPort, "port" | "name">): string {
   return p.name || String(p.port);
+}
+
+/** linksHelpURL is where Open sends the tab, for the help text: `<linksBaseUrl>/p/…`. */
+export function linksHelpURL(linksBaseUrl: string | undefined): string | undefined {
+  return linksBaseUrl ? `${linksBaseUrl.replace(/\/+$/, "")}/p/…` : undefined;
 }
 
 export const linksDisabledMessage = "Browser links are not enabled on this hub. Use `hubctl pod port-forward`.";

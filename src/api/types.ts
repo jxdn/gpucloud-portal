@@ -464,6 +464,12 @@ export const PathStrip = "strip";
  */
 export const PathKeep = "keep";
 /**
+ * SSHPort is the in-pod port the hub's SSH server (dropbear, from the pod
+ * tools image) listens on (spec 13 §10.4). It is reserved: a pod cannot
+ * declare it.
+ */
+export const SSHPort = 2222;
+/**
  * CreatePodLinkRequest is the body of POST /api/v1/pods/{id}/links: a
  * browser link to one of the pod's declared ports (owner only).
  */
@@ -506,6 +512,12 @@ export interface PodTemplate {
   jupyter?: boolean; // the hub generates a Jupyter token for it
   custom?: boolean; // the "custom image" pseudo-template (spec 13 D3)
   hidden?: boolean; // not listed, e.g. mock
+  /**
+   * User is the login name for SSH (spec 13 §10.4), the image's default
+   * user: e.g. "jovyan" or "root". "" = unknown (custom images); hubctl
+   * then needs --user.
+   */
+  user?: string;
 }
 /**
  * CreatePodRequest is the body of POST /api/v1/pods (spec 13 §5.5).
@@ -1236,6 +1248,16 @@ export interface UsageQuery {
  */
 export interface SystemStatus {
   litellm: LiteLLMStatus;
+  pods: PodsStatus;
+}
+/**
+ * PodsStatus is which pod access features the hub has (spec 13 §10.5), so
+ * clients can hide what is off instead of waiting for an error.
+ */
+export interface PodsStatus {
+  linksEnabled: boolean; // HUB_PODS_PUBLIC_URL is set: browser links work
+  linksBaseUrl?: string; // that URL, when set
+  sshEnabled: boolean; // HUB_POD_TOOLS_IMAGE is set: pods run an SSH server on SSHPort
 }
 /**
  * LiteLLMStatus is the state of the LiteLLM metering add-on (spec 12).

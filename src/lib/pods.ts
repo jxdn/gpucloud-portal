@@ -2,6 +2,7 @@
 // Pod detail pages. Unit tested; no React here.
 import { shQuote } from "./examples.ts";
 import { isValidName, nameError } from "./names.ts";
+import { reservedPortError } from "./podSSH.ts";
 import {
   GPUModelA40,
   GPUModelB200,
@@ -657,9 +658,10 @@ export function buildPodRequest(
     const n = Number(r.port);
     const e = !/^\d+$/.test(r.port) || n < 1 || n > 65535
       ? `${r.port || "(empty)"}: must be between 1 and 65535`
-      : ports.some((p) => p.port === n)
+      : reservedPortError(n) ??
+        (ports.some((p) => p.port === n)
         ? `duplicate port ${n}`
-        : portNameError(r.name) && `${r.name}: ${portNameError(r.name)}`;
+        : portNameError(r.name) && `${r.name}: ${portNameError(r.name)}`);
     if (e) {
       errors.ports ??= e;
     }

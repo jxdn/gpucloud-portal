@@ -389,6 +389,11 @@ describe("buildPodRequest", () => {
     assert.equal(errors.diskGiB, "20 to 200 GiB");
   });
 
+  it("refuses the SSH port 2222 with the hub's text", () => {
+    const v = { ...initialPodForm(tmpl, () => 0), ports: [{ port: "2222", name: "", pathMode: "" }] };
+    assert.equal(buildPodRequest(v, offer, tmpl).errors.ports, "port 2222 is reserved for SSH");
+  });
+
   it("allows up to 8 GPUs when none is free, and sends env, image, command", () => {
     const v = { ...initialPodForm(tmpl), gpus: 8, image: " ghcr.io/me/x:1 ", env: [{ key: "A", value: "1" }, { key: "", value: "" }], ports: [], command: "python\n-m x" };
     const { request, errors } = buildPodRequest(v, { ...offer, maxGpusPerPod: 0 }, { ...tmpl, custom: true });

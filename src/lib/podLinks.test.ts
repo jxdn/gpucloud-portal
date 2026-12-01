@@ -1,24 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { APIError } from "../api/client.ts";
-import { linkErrorMessage, openButtons, openPodLink, portLabel, usesKeep, type LinkTab } from "./podLinks.ts";
+import { linkErrorMessage, linksHelpURL, openButtons, openPodLink, portLabel, usesKeep, type LinkTab } from "./podLinks.ts";
 
 const pod = { ownerId: "u-ann", phase: "Running", ports: [{ port: 8888, name: "jupyter" }] };
 
 describe("openButtons", () => {
   it("shows them to the owner, enabled while Running", () => {
-    assert.deepEqual(openButtons(pod, "u-ann", false), { show: true, enabled: true });
-    assert.deepEqual(openButtons({ ...pod, phase: "Stopped" }, "u-ann", false), {
+    assert.deepEqual(openButtons(pod, "u-ann", true), { show: true, enabled: true });
+    assert.deepEqual(openButtons({ ...pod, phase: "Stopped" }, "u-ann", true), {
       show: true,
       enabled: false,
       reason: "Start the pod to open it",
     });
   });
   it("hides them from an admin on another user's pod, without ports, or once links are off", () => {
-    assert.equal(openButtons(pod, "u-admin", false).show, false);
-    assert.equal(openButtons(pod, undefined, false).show, false);
-    assert.equal(openButtons({ ...pod, ports: [] }, "u-ann", false).show, false);
-    assert.equal(openButtons(pod, "u-ann", true).show, false);
+    assert.equal(openButtons(pod, "u-admin", true).show, false);
+    assert.equal(openButtons(pod, undefined, true).show, false);
+    assert.equal(openButtons({ ...pod, ports: [] }, "u-ann", true).show, false);
+  });
+  it("follows pods.linksEnabled, hidden while the status loads", () => {
+    assert.equal(openButtons(pod, "u-ann", false).show, false);
+    assert.equal(openButtons(pod, "u-ann", undefined).show, false);
+  });
+  it("still hides them after a links_disabled answer (stale status)", () => {
+    assert.equal(openButtons(pod, "u-ann", true, true).show, false);
+  });
+  it("builds the help URL from linksBaseUrl", () => {
+    assert.equal(linksHelpURL("https://hub.example:8445/"), "https://hub.example:8445/p/…");
+    assert.equal(linksHelpURL(undefined), undefined);
   });
   it("labels ports", () => {
     assert.equal(portLabel({ port: 8888, name: "jupyter" }), "jupyter");

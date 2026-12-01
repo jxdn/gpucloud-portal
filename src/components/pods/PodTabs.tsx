@@ -3,11 +3,13 @@ import { Download, Eye, EyeOff, Pause, Play, TriangleAlert } from "lucide-react"
 import { apiStream } from "@/api/client";
 import { useBillingPrices } from "@/api/billingQueries";
 import { usePodEvents } from "@/api/podQueries";
+import { useSystemStatus } from "@/api/queries";
 import type { Pod } from "@/api/types";
 import { CodeBlock } from "@/components/CodeBlock";
 import { CopyButton } from "@/components/CopyButton";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { OpenPodButtons, useLinksDisabled } from "@/components/pods/OpenPodButtons";
+import { PodSSHBox } from "@/components/pods/PodSSHBox";
 import { Loading } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +26,7 @@ import {
   type LogBuffer,
 } from "@/lib/pods";
 import { formatMicros } from "@/lib/money";
+import { linksHelpURL } from "@/lib/podLinks";
 import { podExecPath } from "@/lib/shell";
 import { formatTimestamp } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -36,6 +39,9 @@ export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
   const env = Object.entries(pod.env ?? {});
   const currency = useBillingPrices().data?.currency;
   const linksDisabled = useLinksDisabled();
+  const podsStatus = useSystemStatus().data?.pods;
+  const links = podsStatus?.linksEnabled === true && !linksDisabled;
+  const linksURL = linksHelpURL(podsStatus?.linksBaseUrl);
   const facts: [string, React.ReactNode][] = [
     ["Image", <span className="font-mono text-xs break-all">{pod.image}</span>],
     ["Template", pod.template],
@@ -76,27 +82,34 @@ export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
             </dl>
           </CardContent>
         </Card>
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">Connect</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">
-              With <span className="font-mono">hubctl</span> signed in to this hub:
-            </p>
-            {ports.length > 0 && !linksDisabled && (
-              <div className="grid gap-1.5">
-                <OpenPodButtons pod={pod} />
-                <p className="text-xs text-muted-foreground">
-                  Opens on <span className="font-mono">https://{window.location.hostname}:8444/p/…</span>. Apps must support a
-                  base path or use relative links (Jupyter, code-server and most dashboards do).
-                </p>
-              </div>
-            )}
-            <CodeBlock code={connectCommands(pod.name, ports).join("\n")} label="hubctl commands" />
-            {jupyter && pod.jupyterToken && <JupyterLink token={pod.jupyterToken} />}
-          </CardContent>
-        </Card>
+        <div className="grid min-w-0 content-start gap-6">
+          <Card className="shadow-none">
+            <CardHeader>
+              <CardTitle className="text-base">Connect</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <p className="text-sm text-muted-foreground">
+                With <span className="font-mono">hubctl</span> signed in to this hub:
+              </p>
+              {ports.length > 0 && links && (
+                <div className="grid gap-1.5">
+                  <OpenPodButtons pod={pod} />
+                  <p className="text-xs text-muted-foreground">
+                    {linksURL ? (
+                      <>
+                        Opens on <span className="font-mono">{linksURL}</span>.{" "}
+                      </>
+                    ) : null}
+                    Apps must support a base path or use relative links (Jupyter, code-server and most dashboards do).
+                  </p>
+                </div>
+              )}
+              <CodeBlock code={connectCommands(pod.name, ports).join("\n")} label="hubctl commands" />
+              {jupyter && pod.jupyterToken && <JupyterLink token={pod.jupyterToken} />}
+            </CardContent>
+          </Card>
+          <PodSSHBox pod={pod} />
+        </div>
       </div>
     </div>
   );

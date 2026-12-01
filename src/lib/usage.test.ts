@@ -192,12 +192,14 @@ describe("formatting", () => {
   });
 });
 
+const pods = { linksEnabled: false, sshEnabled: false };
+
 describe("meteringState", () => {
   it("reads the LiteLLM add-on status", () => {
     assert.equal(meteringState(undefined), "unknown");
     assert.equal(meteringState({} as never), "unknown");
-    assert.equal(meteringState({ litellm: { enabled: false, healthy: false } }), "off");
-    assert.equal(meteringState({ litellm: { enabled: true, healthy: false, message: "connection refused" } }), "unhealthy");
-    assert.equal(meteringState({ litellm: { enabled: true, healthy: true } }), "on");
+    assert.equal(meteringState({ litellm: { enabled: false, healthy: false }, pods }), "off");
+    assert.equal(meteringState({ litellm: { enabled: true, healthy: false, message: "connection refused" }, pods }), "unhealthy");
+    assert.equal(meteringState({ litellm: { enabled: true, healthy: true }, pods }), "on");
   });
 });
