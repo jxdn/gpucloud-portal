@@ -70,6 +70,10 @@ describe("prices", () => {
       { id: 3, kind: "gpu", model: "H100", priceMicros: 2_200_000, effectiveFrom: "2027-01-01T00:00:00Z", createdAt: "" },
     ],
   };
+  it("copes with a hub that sends current: null (no prices set yet)", () => {
+    const empty = { currency: "USD", current: null } as unknown as Parameters<typeof currentPrice>[0];
+    assert.equal(currentPrice(empty, "gpu", "H100"), undefined);
+  });
   it("finds the current and next price", () => {
     assert.equal(currentPrice(r, "gpu", "H100")?.priceMicros, 2_500_000);
     assert.equal(currentPrice(r, "gpu", "A40"), undefined);

@@ -139,7 +139,7 @@ function isFor(p: BillingPrice, kind: PriceKind, model?: string): boolean {
 
 /** currentPrice is the price in effect for a GPU model, or the disk price (model omitted). */
 export function currentPrice(r: BillingPricesResponse | undefined, kind: PriceKind, model?: string): BillingPrice | undefined {
-  return r?.current.find((p) => isFor(p, kind, model));
+  return (r?.current ?? []).find((p) => isFor(p, kind, model));
 }
 
 /** upcomingPrice is the next announced price for a GPU model or the disk, earliest first. */
