@@ -33,6 +33,8 @@ const OffersPage = lazyPage(() => import("@/pages/OffersPage"), "OffersPage");
 const CreatePodPage = lazyPage(() => import("@/pages/CreatePodPage"), "CreatePodPage");
 const PodsPage = lazyPage(() => import("@/pages/PodsPage"), "PodsPage");
 const PodDetailPage = lazyPage(() => import("@/pages/PodDetailPage"), "PodDetailPage");
+const BillingPage = lazyPage(() => import("@/pages/BillingPage"), "BillingPage");
+const BillingPricesPage = lazyPage(() => import("@/pages/BillingPricesPage"), "BillingPricesPage");
 
 // Pages for some roles only (doc 10 §2) are wrapped in RequireFeature: other
 // roles get "not available for your role" and the page never loads.
@@ -42,6 +44,8 @@ const podsRoutes = gpuPodsEnabled
       { path: "offers/create", element: <RequireFeature feature="ownPods"><CreatePodPage /></RequireFeature> },
       { path: "pods", element: <RequireFeature feature="ownPods"><PodsPage /></RequireFeature> },
       { path: "pods/:id", element: <RequireFeature feature="ownPods"><PodDetailPage /></RequireFeature> },
+      { path: "billing", element: <RequireFeature feature="billing"><BillingPage /></RequireFeature> },
+      { path: "admin/billing", element: <RequireFeature feature="managePrices"><BillingPricesPage /></RequireFeature> },
     ]
   : [];
 

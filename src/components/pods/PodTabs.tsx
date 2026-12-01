@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Download, Eye, EyeOff, Pause, Play, TriangleAlert } from "lucide-react";
 import { apiStream } from "@/api/client";
+import { useBillingPrices } from "@/api/billingQueries";
 import { usePodEvents } from "@/api/podQueries";
 import type { Pod } from "@/api/types";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -21,6 +22,7 @@ import {
   podLogsPath,
   type LogBuffer,
 } from "@/lib/pods";
+import { formatMicros } from "@/lib/money";
 import { podExecPath } from "@/lib/shell";
 import { formatTimestamp } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,7 @@ const Terminal = lazy(() => import("@/components/terminal/Terminal"));
 export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
   const ports = pod.ports ?? [];
   const env = Object.entries(pod.env ?? {});
+  const currency = useBillingPrices().data?.currency;
   const facts: [string, React.ReactNode][] = [
     ["Image", <span className="font-mono text-xs break-all">{pod.image}</span>],
     ["Template", pod.template],
@@ -43,6 +46,7 @@ export function PodOverview({ pod, jupyter }: { pod: Pod; jupyter: boolean }) {
     ["Scheduled", pod.scheduledAt ? formatTimestamp(pod.scheduledAt) : "—"],
     ["Running since", pod.runningAt ? formatTimestamp(pod.runningAt) : "—"],
     ["GPU-hours", formatGPUHours(pod.gpuSeconds)],
+    ["Cost so far", `${formatMicros(pod.costMicros, currency)} (GPU and disk)`],
     ["ID", <span className="font-mono text-xs">{pod.id}</span>],
   ];
   return (

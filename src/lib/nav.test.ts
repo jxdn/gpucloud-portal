@@ -23,7 +23,10 @@ describe("navFor (doc 10 §2: roles are not a ladder)", () => {
 
   it("hides the GPU pods section until the flag is on", () => {
     assert.ok(!links("user").includes("/offers"));
-    assert.deepEqual(links("user", true), ["/inference", "/usage", "/offers", "/pods", "/settings/tokens"]);
+    assert.deepEqual(links("user", true), ["/inference", "/usage", "/offers", "/pods", "/billing", "/settings/tokens"]);
+    assert.ok(links("admin", true).includes("/admin/billing"));
+    assert.ok(!links("admin", false).includes("/admin/billing"));
+    assert.ok(!links("viewer", true).includes("/billing"));
     // Viewers see the offers but have no pods of their own (doc 10 §2).
     assert.ok(links("viewer", true).includes("/offers"));
     assert.ok(!links("viewer", true).includes("/pods"));

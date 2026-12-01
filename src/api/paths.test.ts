@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  billingStatementPath,
+  billingUsagePath,
   clusterPodSettingsPath,
   podActionPath,
   podEventsPath,
@@ -83,5 +85,12 @@ describe("auth paths", () => {
     assert.equal(podActionPath("pod-abc", "restart"), "/api/v1/pods/pod-abc/restart");
     assert.equal(podEventsPath("pod-abc"), "/api/v1/pods/pod-abc/events");
     assert.equal(clusterPodSettingsPath("c-1"), "/api/v1/clusters/c-1/pod-settings");
+  });
+
+  it("builds the billing paths", () => {
+    const q = new URLSearchParams("from=2026-11-01&to=2026-12-01&by=month");
+    assert.equal(billingUsagePath(q), "/api/v1/billing/usage?from=2026-11-01&to=2026-12-01&by=month");
+    assert.equal(billingUsagePath(q, true), "/api/v1/billing/usage/export.csv?from=2026-11-01&to=2026-12-01&by=month");
+    assert.equal(billingStatementPath("2026-11"), "/api/v1/billing/statements?month=2026-11");
   });
 });

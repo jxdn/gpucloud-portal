@@ -6,12 +6,14 @@ import { ErrorAlert } from "@/components/ErrorAlert";
 import { PageHeader } from "@/components/PageHeader";
 import { SecretValue } from "@/components/SecretValue";
 import { Loading } from "@/components/Spinner";
+import { BillingCodeDialog } from "@/components/users/BillingCodeDialog";
 import { CreateUserDialog } from "@/components/users/CreateUserDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { gpuPodsEnabled } from "@/flags";
 import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
 import { isLocalUser } from "@/lib/auth";
@@ -81,6 +83,7 @@ function UsersTable({ users, meId, onAction }: { users: User[]; meId?: string; o
             <TableHead>Provider</TableHead>
             <TableHead>Role</TableHead>
             <TableHead>Status</TableHead>
+            {gpuPodsEnabled && <TableHead>Billing code</TableHead>}
             <TableHead>Last sign-in</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
@@ -126,6 +129,11 @@ function UsersTable({ users, meId, onAction }: { users: User[]; meId?: string; o
                     {status.label}
                   </Badge>
                 </TableCell>
+                {gpuPodsEnabled && (
+                  <TableCell>
+                    <BillingCodeDialog user={u} />
+                  </TableCell>
+                )}
                 <TableCell title={formatTimestamp(u.lastLoginAt)}>{formatRelative(u.lastLoginAt, now)}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">

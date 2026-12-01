@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Cpu, HardDrive, Plus, Server } from "lucide-react";
+import { useBillingPrices } from "@/api/billingQueries";
 import { usePodOffers } from "@/api/podQueries";
-import type { GPUOffer } from "@/api/types";
+import { PriceKindGPU, type BillingPricesResponse, type GPUOffer } from "@/api/types";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { PageHeader } from "@/components/PageHeader";
 import { Loading } from "@/components/Spinner";
@@ -30,7 +31,10 @@ import {
   parseOfferQuery,
   type OfferQuery,
 } from "@/lib/pods";
+import { upcomingPrice } from "@/lib/billing";
+import { formatMicros } from "@/lib/money";
 import { can } from "@/lib/roles";
+import { formatTimestamp } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 /**
@@ -44,6 +48,7 @@ export function OffersPage() {
   const [params, setParams] = useSearchParams();
   const q = parseOfferQuery(params);
   const offers = usePodOffers(q);
+  const prices = useBillingPrices();
 
   // A user can't list clusters (no viewInfrastructure), so the cluster
   // filter offers the clusters seen in results so far.
@@ -166,7 +171,7 @@ export function OffersPage() {
         </Card>
       ) : (
         <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3", offers.isPlaceholderData && "opacity-60")}>
-          {offers.data?.map((o) => <OfferCard key={offerKey(o)} offer={o} canCreate={canCreate} />)}
+          {offers.data?.map((o) => <OfferCard key={offerKey(o)} offer={o} canCreate={canCreate} prices={prices.data} />)}
         </div>
       )}
     </>
@@ -184,7 +189,9 @@ function Field({ label, id, children }: { label: string; id: string; children: R
   );
 }
 
-function OfferCard({ offer: o, canCreate }: { offer: GPUOffer; canCreate: boolean }) {
+function OfferCard({ offer: o, canCreate, prices }: { offer: GPUOffer; canCreate: boolean; prices?: BillingPricesResponse }) {
+  const currency = prices?.currency ?? "USD";
+  const next = upcomingPrice(prices, PriceKindGPU, o.model);
   const unavailable = !!o.unavailableReason;
   const createTo = `/offers/create?${new URLSearchParams({ cluster: o.clusterId, product: o.gpuProduct })}`;
   return (
@@ -206,6 +213,21 @@ function OfferCard({ offer: o, canCreate }: { offer: GPUOffer; canCreate: boolea
             <p className="text-xs text-muted-foreground">up to {o.maxGpusPerPod} per pod</p>
           </div>
         </div>
+        <p className="text-sm">
+          {o.pricePerHourMicros !== undefined ? (
+            <>
+              <span className="font-semibold">{formatMicros(o.pricePerHourMicros, currency)}</span>
+              <span className="text-muted-foreground"> / GPU-hour</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">No price set</span>
+          )}
+          {next && (
+            <span className="block text-xs text-muted-foreground">
+              Changes to {formatMicros(next.priceMicros, currency)} on {formatTimestamp(next.effectiveFrom)}
+            </span>
+          )}
+        </p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">GPU memory</dt>
           <dd>{formatGiB(o.gpuMemoryMiB)}</dd>

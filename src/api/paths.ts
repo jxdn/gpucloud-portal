@@ -155,3 +155,16 @@ export function podEventsPath(id: string): string {
 export function clusterPodSettingsPath(clusterId: string): string {
   return `${clusterPath(clusterId)}/pod-settings`;
 }
+
+// Billing (spec 13 §10.1).
+export const billingPricesPath = "/api/v1/billing/prices";
+
+/** billingUsagePath builds GET /api/v1/billing/usage, or its CSV export. */
+export function billingUsagePath(query: URLSearchParams, csv = false): string {
+  return `/api/v1/billing/usage${csv ? "/export.csv" : ""}?${query}`;
+}
+
+/** billingStatementPath builds GET /api/v1/billing/statements for a month (YYYY-MM) and, for admins, a user. */
+export function billingStatementPath(month: string): string {
+  return `/api/v1/billing/statements?${new URLSearchParams({ month })}`;
+}

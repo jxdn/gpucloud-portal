@@ -7,6 +7,8 @@ export interface NavItem {
   to: string;
   label: string;
   feature: Feature;
+  /** Shown only with this option on. */
+  flag?: keyof NavOptions;
 }
 
 export interface NavSection {
@@ -35,10 +37,17 @@ const sections: (NavSection & { flag?: keyof NavOptions })[] = [
     items: [
       { to: "/offers", label: "Offers", feature: "podOffers" },
       { to: "/pods", label: "My pods", feature: "ownPods" },
+      { to: "/billing", label: "Usage & cost", feature: "billing" },
     ],
   },
   { title: "Settings", items: [{ to: "/settings/tokens", label: "API tokens", feature: "self" }] },
-  { title: "Admin", items: [{ to: "/admin/users", label: "Users", feature: "manageUsers" }] },
+  {
+    title: "Admin",
+    items: [
+      { to: "/admin/users", label: "Users", feature: "manageUsers" },
+      { to: "/admin/billing", label: "Billing", feature: "managePrices", flag: "pods" },
+    ],
+  },
 ];
 
 /** navFor returns the sidebar sections a role sees. */
@@ -48,9 +57,9 @@ export function navFor(role: Role | undefined, opts: NavOptions): NavSection[] {
     if (flag && !opts[flag]) {
       continue;
     }
-    const visible = items.filter((i) => can(role, i.feature));
+    const visible = items.filter((i) => can(role, i.feature) && (!i.flag || opts[i.flag]));
     if (visible.length > 0) {
-      out.push({ title, items: visible });
+      out.push({ title, items: visible.map(({ to, label, feature }) => ({ to, label, feature })) });
     }
   }
   return out;

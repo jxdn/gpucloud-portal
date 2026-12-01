@@ -4,6 +4,7 @@ import { errorMessage } from "@/api/errors";
 import type { PodAction } from "@/api/paths";
 import { useDeletePod, usePodAction } from "@/api/podQueries";
 import type { Pod } from "@/api/types";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { destroyConfirmText, stopConfirmText } from "@/lib/billing";
 import { podActions } from "@/lib/pods";
 
 const labels: Record<PodAction, { label: string; Icon: typeof Play }> = {
@@ -43,8 +45,10 @@ export function PodActionButtons({
   size?: "sm" | "default";
 }) {
   const act = usePodAction();
+  const stop = usePodAction();
+  const [confirmStop, setConfirmStop] = useState(false);
   const allowed = podActions(pod.phase, true);
-  const pending = act.isPending ? act.variables?.action : undefined;
+  const pending = act.isPending ? act.variables?.action : stop.isPending ? "stop" : undefined;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {only
@@ -52,12 +56,34 @@ export function PodActionButtons({
         .map((a) => {
           const { label, Icon } = labels[a];
           return (
-            <Button key={a} variant="outline" size={size} disabled={act.isPending} onClick={() => act.mutate({ id: pod.id, action: a })}>
+            <Button
+              key={a}
+              variant="outline"
+              size={size}
+              disabled={act.isPending || stop.isPending}
+              // Stop asks first: the disk is still charged (spec 13 §10.1).
+              onClick={() => (a === "stop" ? setConfirmStop(true) : act.mutate({ id: pod.id, action: a }))}
+            >
               {pending === a ? <Spinner /> : <Icon />} {label}
             </Button>
           );
         })}
       {destroy && allowed.destroy && <DestroyPodDialog pod={pod} size={size} />}
+      <ConfirmDialog
+        open={confirmStop}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmStop(false);
+            stop.reset();
+          }
+        }}
+        title={`Stop ${pod.name}?`}
+        description={stopConfirmText}
+        confirmLabel="Stop pod"
+        pending={stop.isPending}
+        error={stop.error}
+        onConfirm={() => stop.mutate({ id: pod.id, action: "stop" }, { onSuccess: () => setConfirmStop(false) })}
+      />
       {act.isError && (
         <p role="alert" className="w-full text-sm text-red-700">
           {errorMessage(act.error)}
@@ -102,7 +128,7 @@ export function DestroyPodDialog({ pod, size = "sm" }: { pod: Pod; size?: "sm" |
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Destroy pod {pod.name}?</DialogTitle>
-          <DialogDescription>Deletes the pod and its disk (/workspace). This cannot be undone.</DialogDescription>
+          <DialogDescription>{destroyConfirmText}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-2">

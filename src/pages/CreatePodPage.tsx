@@ -3,8 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { APIError } from "@/api/client";
 import { errorMessage } from "@/api/errors";
+import { useBillingPrices } from "@/api/billingQueries";
 import { useCreatePod, usePodOffers, usePodTemplates } from "@/api/podQueries";
-import { CodeConflict, CodeValidation, type GPUOffer, type PodTemplate } from "@/api/types";
+import { CodeConflict, CodeValidation, PriceKindDisk, type GPUOffer, type PodTemplate } from "@/api/types";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { PageHeader } from "@/components/PageHeader";
@@ -27,6 +28,8 @@ import {
   type PodFieldErrors,
   type PodFormValues,
 } from "@/lib/pods";
+import { currentPrice, diskChargeNote } from "@/lib/billing";
+import { formatMicros, hourlyEstimateMicros } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 /** CreatePodPage is /offers/create?cluster=&product= (spec 13 §6). */
@@ -94,6 +97,9 @@ function CreatePodForm({ offer, templates }: { offer: GPUOffer; templates: PodTe
   const { request, errors } = buildPodRequest(v, offer, template);
   const shown: PodFieldErrors = { ...(submitted ? errors : {}), ...server };
   const maxGpus = maxGpusChoice(offer);
+  const prices = useBillingPrices();
+  const diskPrice = currentPrice(prices.data, PriceKindDisk)?.priceMicros;
+  const hourly = hourlyEstimateMicros(v.gpus || 0, offer.pricePerHourMicros, v.diskGiB || 0, diskPrice);
 
   function set<K extends keyof PodFormValues>(k: K, value: PodFormValues[K]) {
     setV((prev) => ({ ...prev, [k]: value }));
@@ -244,7 +250,13 @@ function CreatePodForm({ offer, templates }: { offer: GPUOffer; templates: PodTe
             <dd>{v.diskGiB || 0} GiB</dd>
             <dt className="text-muted-foreground">Cluster</dt>
             <dd>{offer.clusterName || offer.clusterId}</dd>
+            <dt className="text-muted-foreground">Cost</dt>
+            <dd>
+              <span className="font-semibold">≈ {formatMicros(hourly.micros, prices.data?.currency)}/h</span>
+              {!hourly.priced && <span className="block text-xs text-muted-foreground">Some prices aren't set; they count as 0.</span>}
+            </dd>
           </dl>
+          <p className="text-xs text-muted-foreground">{diskChargeNote}</p>
           <Button type="submit" disabled={create.isPending}>
             {create.isPending && <Spinner />} Create pod
           </Button>

@@ -33,7 +33,13 @@ export type Feature =
   /** GPU pods: every user's pods (GET /api/v1/pods?all=true), stop or destroy any of them. */
   | "allPods"
   /** GPU pods: a cluster's pod settings (GET/PUT /api/v1/clusters/{id}/pod-settings). */
-  | "podSettings";
+  | "podSettings"
+  /** Billing (spec 13 §10.1): your own GPU pod usage and cost, statements. */
+  | "billing"
+  /** Billing: everyone's usage and statements, filter by user, see billing codes. */
+  | "allBilling"
+  /** Billing: set prices, see their history; set users' billing codes. */
+  | "managePrices";
 
 const everyone: Role[] = [RoleAdmin, RoleOperator, RoleUser, RoleViewer];
 
@@ -52,6 +58,9 @@ const allowed: Record<Feature, Role[]> = {
   ownPods: [RoleAdmin, RoleOperator, RoleUser],
   allPods: [RoleAdmin],
   podSettings: [RoleAdmin],
+  billing: [RoleAdmin, RoleOperator, RoleUser],
+  allBilling: [RoleAdmin],
+  managePrices: [RoleAdmin],
 };
 
 /** can reports whether `role` may use `feature`. An unknown or missing role may use nothing. */

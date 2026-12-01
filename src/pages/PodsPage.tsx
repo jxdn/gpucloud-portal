@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import { Plus, SquareTerminal } from "lucide-react";
+import { useBillingPrices } from "@/api/billingQueries";
 import { usePods } from "@/api/podQueries";
 import { PodRunning, PodDeleting } from "@/api/types";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -13,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
+import { formatMicros } from "@/lib/money";
 import { formatGPUHours } from "@/lib/pods";
 import { can } from "@/lib/roles";
 import { formatRelative } from "@/lib/time";
@@ -29,6 +31,7 @@ export function PodsPage() {
   const all = admin && params.get("all") === "true";
   const pods = usePods(all);
   const now = useNow();
+  const currency = useBillingPrices().data?.currency;
 
   return (
     <>
@@ -80,6 +83,7 @@ export function PodsPage() {
                 <TableHead>Cluster / node</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">GPU-hours</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
                 <TableHead>Age</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -109,6 +113,7 @@ export function PodsPage() {
                       <PodPill pod={p} withMessage />
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatGPUHours(p.gpuSeconds)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMicros(p.costMicros, currency)}</TableCell>
                     <TableCell className="text-muted-foreground">{formatRelative(p.createdAt, now)}</TableCell>
                     <TableCell>
                       {!deleting && (

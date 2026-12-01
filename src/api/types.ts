@@ -3,6 +3,184 @@
 // Regenerate with `make gen`; never edit this file by hand.
 
 //////////
+// source: billing.go
+
+/**
+ * PriceKind is what a price is for.
+ */
+export type PriceKind = string;
+/**
+ * Price kinds: per GPU-hour of a model, or per GiB-month of disk.
+ */
+export const PriceKindGPU: PriceKind = "gpu";
+/**
+ * Price kinds: per GPU-hour of a model, or per GiB-month of disk.
+ */
+export const PriceKindDisk: PriceKind = "disk";
+/**
+ * Billing constants.
+ */
+export const MicrosPerUnit = 1_000_000; // micros in one currency unit
+/**
+ * Billing constants.
+ */
+export const MicrosPerCent = 10_000;
+/**
+ * Billing constants.
+ */
+export const DiskMonthHours = 730; // the fixed disk month: price per GiB-hour = price per GiB-month / 730
+/**
+ * Billing constants.
+ */
+export const MaxPriceMicros = 1_000_000 * MicrosPerUnit;
+/**
+ * Billing constants.
+ */
+export const MaxBillingCodeLen = 64;
+/**
+ * Billing constants.
+ */
+export const BillingMonthFormat = "2006-01"; // Statement.Month, BillingUsageRow.Period by month
+/**
+ * Billing constants.
+ */
+export const BillingDayFormat = "2006-01-02"; // BillingUsageRow.Period by day
+/**
+ * Billing constants.
+ */
+export const MaxBillingRange = 400 * 24 * 3600000000000 /* time.Hour, in nanoseconds like Go time.Duration */;
+/**
+ * Billing constants.
+ */
+export const EventBillingPriceChanged = "billing.price_changed"; // event type of POST /api/v1/billing/prices
+/**
+ * BillingPrice is one row of the append-only price list. A price is in
+ * effect from EffectiveFrom until the next row of the same kind and model.
+ */
+export interface BillingPrice {
+  id: number /* int64 */;
+  kind: PriceKind;
+  model?: GPUModel; // gpu only
+  priceMicros: number /* int64 */; // per GPU-hour (gpu) or per GiB-month (disk)
+  effectiveFrom: string /* RFC 3339 */;
+  createdBy?: string; // actor, e.g. "local:admin"
+  createdAt: string /* RFC 3339 */;
+}
+/**
+ * SetPriceRequest is the body of POST /api/v1/billing/prices.
+ */
+export interface SetPriceRequest {
+  kind: PriceKind;
+  model?: GPUModel; // required for gpu, empty for disk
+  priceMicros: number /* int64 */;
+  effectiveFrom?: string /* RFC 3339 */; // nil: now
+}
+/**
+ * BillingPricesResponse is the body of GET /api/v1/billing/prices. History
+ * (every row, newest first) is for admins only.
+ */
+export interface BillingPricesResponse {
+  currency: string;
+  current: BillingPrice[]; // in effect now, per kind and model
+  upcoming?: BillingPrice[]; // effective later
+  history?: BillingPrice[]; // admins only
+}
+/**
+ * BillingGroupBy is one dimension GET /api/v1/billing/usage groups rows by.
+ */
+export type BillingGroupBy = string;
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByDay: BillingGroupBy = "day";
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByMonth: BillingGroupBy = "month";
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByUser: BillingGroupBy = "user";
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByModel: BillingGroupBy = "model";
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByCluster: BillingGroupBy = "cluster";
+/**
+ * Billing group-by dimensions. At most one of day and month.
+ */
+export const BillingByPod: BillingGroupBy = "pod";
+/**
+ * BillingUsageQuery is the query of GET /api/v1/billing/usage (and
+ * /usage/export.csv). Build one with ParseBillingUsageQuery or fill it in
+ * and encode it with Values.
+ */
+export interface BillingUsageQuery {
+  from?: string /* RFC 3339 */; // zero: the start of this month (billing time zone)
+  to?: string /* RFC 3339 */; // zero: now; exclusive
+  by?: BillingGroupBy[]; // comma list; empty: [month]
+  kind?: PriceKind; // empty: both
+  user?: string; // admins only
+}
+/**
+ * BillingUsageRow is one group of GET /api/v1/billing/usage. Rows are always
+ * split by kind; the other fields are set for the requested dimensions.
+ */
+export interface BillingUsageRow {
+  period?: string; // by day or month, in the billing time zone
+  userId?: string;
+  userName?: string;
+  billingCode?: string;
+  podId?: string;
+  podName?: string;
+  clusterId?: string;
+  clusterName?: string;
+  kind: PriceKind;
+  model?: GPUModel;
+  quantity: number /* float64 */; // GPU-hours (gpu) or GiB-months (disk)
+  costMicros: number /* int64 */;
+  unpriced?: boolean; // part of it had no price in effect (cost 0)
+}
+/**
+ * BillingUsageResponse is the body of GET /api/v1/billing/usage.
+ */
+export interface BillingUsageResponse {
+  currency: string;
+  timeZone: string;
+  from: string /* RFC 3339 */;
+  to: string /* RFC 3339 */;
+  by: BillingGroupBy[];
+  rows: BillingUsageRow[];
+  totalCostMicros: number /* int64 */;
+}
+/**
+ * StatementLine is one user's month on a statement, in cents rounded half up.
+ */
+export interface StatementLine {
+  userId: string;
+  userName: string;
+  billingCode?: string;
+  gpuCents: number /* int64 */;
+  diskCents: number /* int64 */;
+  totalCents: number /* int64 */; // gpuCents + diskCents
+  unpriced?: boolean;
+}
+/**
+ * Statement is the body of GET /api/v1/billing/statements?month=YYYY-MM.
+ */
+export interface Statement {
+  month: string; // BillingMonthFormat, in the billing time zone
+  currency: string;
+  timeZone: string;
+  final: boolean; // the month has ended
+  users: StatementLine[];
+  totalCents: number /* int64 */;
+}
+
+//////////
 // source: gpumodel.go
 
 /**
@@ -289,6 +467,7 @@ export interface Pod {
   scheduledAt?: string /* RFC 3339 */;
   runningAt?: string /* RFC 3339 */;
   jupyterToken?: string; // in owner and admin responses only
+  costMicros: number /* int64 */; // GPU + disk cost so far (spec 13 §10.1)
   createdAt: string /* RFC 3339 */;
   updatedAt: string /* RFC 3339 */;
 }
@@ -318,6 +497,11 @@ export interface GPUOffer {
   storageClass?: string;
   diskNodeLocal?: boolean; // the disk stays on the node the pod first ran on
   unavailableReason?: string; // e.g. "no StorageClass", "agent needs re-install"
+  /**
+   * PricePerHourMicros is the price of one GPU-hour of the model now
+   * (spec 13 §10.1); nil when no price is set.
+   */
+  pricePerHourMicros?: number /* int64 */;
 }
 /**
  * Offer sorts (OfferQuery.Sort).
@@ -660,6 +844,7 @@ export interface User {
   role: Role;
   mustChangePassword: boolean;
   disabled: boolean;
+  billingCode?: string; // optional, set by admins (spec 13 §10.1)
   lastLoginAt?: string /* RFC 3339 */;
   createdAt: string /* RFC 3339 */;
 }
@@ -759,6 +944,7 @@ export interface CreateUserResponse {
 export interface UpdateUserRequest {
   role?: Role; // rejected for non-local users
   disabled?: boolean;
+  billingCode?: string; // "" clears it
 }
 /**
  * ResetPasswordResponse is the body of POST /api/v1/users/{id}/reset-password.

@@ -18,6 +18,9 @@ const table: Record<Feature, { admin: boolean; operator: boolean; viewer: boolea
   ownPods: { admin: true, operator: true, viewer: false, user: true },
   allPods: { admin: true, operator: false, viewer: false, user: false },
   podSettings: { admin: true, operator: false, viewer: false, user: false },
+  billing: { admin: true, operator: true, viewer: false, user: true },
+  allBilling: { admin: true, operator: false, viewer: false, user: false },
+  managePrices: { admin: true, operator: false, viewer: false, user: false },
 };
 
 describe("can (doc 10 §2: roles are not a ladder)", () => {
@@ -36,6 +39,13 @@ describe("can (doc 10 §2: roles are not a ladder)", () => {
     assert.deepEqual([can("user", "podOffers"), can("user", "ownPods"), can("user", "viewInfrastructure")], [true, true, false]);
     // Only an admin sees all pods and the cluster's pod settings.
     assert.deepEqual([can("admin", "allPods"), can("admin", "podSettings"), can("operator", "allPods")], [true, true, false]);
+  });
+
+  it("billing by role (spec 13 §10.1)", () => {
+    // A viewer has no pods, so no Usage & cost; a user sees their own.
+    assert.deepEqual([can("viewer", "billing"), can("user", "billing"), can("user", "allBilling")], [false, true, false]);
+    // Only an admin filters by user, sets prices and billing codes.
+    assert.deepEqual([can("admin", "allBilling"), can("admin", "managePrices"), can("operator", "managePrices")], [true, true, false]);
   });
 
   it("a user sees less infrastructure than a viewer", () => {
