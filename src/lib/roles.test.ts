@@ -21,6 +21,7 @@ const table: Record<Feature, { admin: boolean; operator: boolean; viewer: boolea
   billing: { admin: true, operator: true, viewer: false, user: true },
   allBilling: { admin: true, operator: false, viewer: false, user: false },
   managePrices: { admin: true, operator: false, viewer: false, user: false },
+  manageExternal: { admin: true, operator: false, viewer: false, user: false },
 };
 
 describe("can (doc 10 §2: roles are not a ladder)", () => {

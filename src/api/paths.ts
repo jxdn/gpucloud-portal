@@ -173,3 +173,10 @@ export function billingStatementPath(month: string): string {
 export function podLinksPath(id: string): string {
   return `${podPath(id)}/links`;
 }
+
+/** External endpoints (spec 12 §8): list and create; one by ID to get or delete. */
+export const externalEndpointsPath = "/api/v1/external-endpoints";
+
+export function externalEndpointPath(id: string): string {
+  return `${externalEndpointsPath}/${encodeURIComponent(id)}`;
+}

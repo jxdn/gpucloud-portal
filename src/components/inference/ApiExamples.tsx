@@ -7,17 +7,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { caFileName } from "@/lib/clusters";
 import { curlExample, pythonExample, tokenEnvVar } from "@/lib/examples";
-import type { AnyEndpoint } from "@/lib/inference";
 
 /**
  * ApiExamples shows copyable curl and Python (openai SDK) calls (doc 10 §13).
  * They read an API token from $HUB_TOKEN; the page never holds a token.
+ * `model` is what the client sends: a hub endpoint's name, or an external
+ * endpoint's upstream model ID.
  */
-export function ApiExamples({ endpoint }: { endpoint: AnyEndpoint }) {
+export function ApiExamples({ baseUrl, model }: { baseUrl: string; model: string }) {
   // GET /api/v1/system/ca answers 404 when the gateway's certificate is
   // publicly trusted; then no CA file is needed.
   const ca = useSystemCA(true);
-  const opts = { baseUrl: endpoint.url, model: endpoint.name, caFile: ca.data ? caFileName : undefined };
+  const opts = { baseUrl, model, caFile: ca.data ? caFileName : undefined };
 
   return (
     <Card className="gap-4">

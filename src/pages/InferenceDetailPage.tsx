@@ -112,7 +112,7 @@ export function InferenceDetailPage() {
             {!deleting && (
               <div className="grid min-w-0 gap-4 xl:grid-cols-2">
                 <TryIt endpoint={e} />
-                <ApiExamples endpoint={e} />
+                <ApiExamples baseUrl={e.url} model={e.name} />
               </div>
             )}
             {infra && (

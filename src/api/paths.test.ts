@@ -4,6 +4,8 @@ import {
   billingStatementPath,
   billingUsagePath,
   clusterPodSettingsPath,
+  externalEndpointPath,
+  externalEndpointsPath,
   podActionPath,
   podEventsPath,
   podOffersPath,
@@ -94,5 +96,13 @@ describe("auth paths", () => {
     assert.equal(billingUsagePath(q), "/api/v1/billing/usage?from=2026-11-01&to=2026-12-01&by=month");
     assert.equal(billingUsagePath(q, true), "/api/v1/billing/usage/export.csv?from=2026-11-01&to=2026-12-01&by=month");
     assert.equal(billingStatementPath("2026-11"), "/api/v1/billing/statements?month=2026-11");
+  });
+});
+
+describe("external endpoint paths", () => {
+  it("lists and addresses one by ID", () => {
+    assert.equal(externalEndpointsPath, "/api/v1/external-endpoints");
+    assert.equal(externalEndpointPath("ext-aaaaaaaaaa"), "/api/v1/external-endpoints/ext-aaaaaaaaaa");
+    assert.equal(externalEndpointPath("a/b"), "/api/v1/external-endpoints/a%2Fb");
   });
 });

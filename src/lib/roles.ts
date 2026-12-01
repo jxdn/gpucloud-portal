@@ -39,7 +39,9 @@ export type Feature =
   /** Billing: everyone's usage and statements, filter by user, see billing codes. */
   | "allBilling"
   /** Billing: set prices, see their history; set users' billing codes. */
-  | "managePrices";
+  | "managePrices"
+  /** External endpoints (spec 12 §8): add and delete them, see upstream URLs and key state. */
+  | "manageExternal";
 
 const everyone: Role[] = [RoleAdmin, RoleOperator, RoleUser, RoleViewer];
 
@@ -61,6 +63,7 @@ const allowed: Record<Feature, Role[]> = {
   billing: [RoleAdmin, RoleOperator, RoleUser],
   allBilling: [RoleAdmin],
   managePrices: [RoleAdmin],
+  manageExternal: [RoleAdmin],
 };
 
 /** can reports whether `role` may use `feature`. An unknown or missing role may use nothing. */
