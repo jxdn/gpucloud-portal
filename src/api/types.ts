@@ -358,6 +358,21 @@ export const GPUModelH200: GPUModel = "H200";
  */
 export const GPUModelB200: GPUModel = "B200";
 /**
+ * The RTX 6000 family (workstation/server cards; one model per
+ * generation, since memory and CUDA needs differ).
+ */
+export const GPUModelRTXA6000: GPUModel = "RTXA6000"; // RTX A6000, Ampere, 48 GB: NVIDIA-RTX-A6000
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelRTX6000Ada: GPUModel = "RTX6000Ada"; // RTX 6000 Ada Generation, 48 GB: NVIDIA-RTX-6000-Ada-Generation
+/**
+ * The offered GPU models (spec 13 §1.2). Nodes with any other GPU are left
+ * out of offers.
+ */
+export const GPUModelRTXPRO6000: GPUModel = "RTXPRO6000"; // RTX PRO 6000 Blackwell, 96 GB: NVIDIA-RTX-PRO-6000-Blackwell-*
+/**
  * CUDAVersion is a CUDA major.minor version. Compare with AtLeast: 12.10 is
  * later than 12.4.
  */

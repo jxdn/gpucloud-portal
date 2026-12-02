@@ -8,6 +8,9 @@ import {
   GPUModelB200,
   GPUModelH100,
   GPUModelH200,
+  GPUModelRTX6000Ada,
+  GPUModelRTXA6000,
+  GPUModelRTXPRO6000,
   MaxImageRefLen,
   MaxPodArgLen,
   MaxPodArgs,
@@ -40,7 +43,15 @@ import {
 } from "../api/types.ts";
 
 /** offerModels are the model chips on the Offers page, in the hub's order (spec 13 §1.2). */
-export const offerModels: GPUModel[] = [GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200];
+export const offerModels: GPUModel[] = [
+  GPUModelA40,
+  GPUModelH100,
+  GPUModelH200,
+  GPUModelB200,
+  GPUModelRTXA6000,
+  GPUModelRTX6000Ada,
+  GPUModelRTXPRO6000,
+];
 
 /** gpuCountChoices are the GPU count filter's options. */
 export const gpuCountChoices = [1, 2, 4, 8];
