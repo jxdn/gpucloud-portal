@@ -13,6 +13,7 @@ import { PodEventsList, PodLogs, PodOverview, PodTerminalTab } from "@/component
 import { Loading } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAreaPath } from "@/hooks/useArea";
 
 const tabs = ["overview", "terminal", "logs", "events"] as const;
 type Tab = (typeof tabs)[number];
@@ -24,6 +25,7 @@ function parseTab(v: string | null): Tab {
 /** PodDetailPage is /pods/:id (spec 13 §6). Anyone but the owner or an admin gets the hub's 404. */
 export function PodDetailPage() {
   const { id = "" } = useParams();
+  const ap = useAreaPath();
   const pod = usePod(id);
   const templates = usePodTemplates();
   const [params, setParams] = useSearchParams();
@@ -33,7 +35,7 @@ export function PodDetailPage() {
 
   const back = (
     <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
-      <Link to="/pods">
+      <Link to={ap("/pods")}>
         <ArrowLeft /> Pods
       </Link>
     </Button>

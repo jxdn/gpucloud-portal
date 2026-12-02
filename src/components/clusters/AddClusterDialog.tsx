@@ -98,7 +98,7 @@ export function AddClusterDialog() {
                 </Button>
                 {connected && (
                   <Button asChild onClick={close}>
-                    <Link to={`/clusters/${encodeURIComponent(created.cluster.id)}`}>Open cluster</Link>
+                    <Link to={`/admin/clusters/${encodeURIComponent(created.cluster.id)}`}>Open cluster</Link>
                   </Button>
                 )}
               </DialogFooter>

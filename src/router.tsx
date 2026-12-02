@@ -1,7 +1,7 @@
 import { lazy, type ComponentType } from "react";
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { HomeRedirect, RequireFeature } from "@/components/layout/RequireFeature";
+import { HomeRedirect, LegacyAdminRedirect, RequireFeature } from "@/components/layout/RequireFeature";
 import { gpuPodsEnabled } from "@/flags";
 import { ChangePasswordPage } from "@/pages/ChangePasswordPage";
 import { LoginPage } from "@/pages/LoginPage";
@@ -38,6 +38,10 @@ const BillingPricesPage = lazyPage(() => import("@/pages/BillingPricesPage"), "B
 
 // Pages for some roles only (doc 10 §2) are wrapped in RequireFeature: other
 // roles get "not available for your role" and the page never loads.
+//
+// UX-1: the user side (/) is for consuming; the Admin area (/admin) is for
+// admins only. Inference, pods and usage pages exist on both sides: in the
+// Admin area they show the admin view (useCan).
 const podsRoutes = gpuPodsEnabled
   ? [
       { path: "offers", element: <RequireFeature feature="podOffers"><OffersPage /></RequireFeature> },
@@ -45,9 +49,40 @@ const podsRoutes = gpuPodsEnabled
       { path: "pods", element: <RequireFeature feature="ownPods"><PodsPage /></RequireFeature> },
       { path: "pods/:id", element: <RequireFeature feature="ownPods"><PodDetailPage /></RequireFeature> },
       { path: "billing", element: <RequireFeature feature="billing"><BillingPage /></RequireFeature> },
-      { path: "admin/billing", element: <RequireFeature feature="managePrices"><BillingPricesPage /></RequireFeature> },
     ]
   : [];
+
+const adminPodsRoutes = gpuPodsEnabled
+  ? [
+      { path: "pods", element: <PodsPage /> },
+      { path: "pods/:id", element: <PodDetailPage /> },
+      { path: "billing", element: <BillingPricesPage /> },
+      { path: "billing/usage", element: <BillingPage /> },
+    ]
+  : [];
+
+// The Admin area: one guard for every page under /admin.
+const adminRoutes = {
+  path: "admin",
+  element: (
+    <RequireFeature feature="adminArea">
+      <Outlet />
+    </RequireFeature>
+  ),
+  children: [
+    { index: true, element: <Navigate to="/admin/clusters" replace /> },
+    { path: "clusters", element: <ClustersPage /> },
+    { path: "clusters/:id", element: <ClusterDetailPage /> },
+    { path: "inference", element: <InferencePage /> },
+    { path: "inference/new", element: <DeployInferencePage /> },
+    { path: "inference/:id", element: <InferenceDetailPage /> },
+    { path: "usage", element: <UsagePage /> },
+    { path: "events", element: <EventsPage /> },
+    { path: "users", element: <UsersPage /> },
+    ...adminPodsRoutes,
+    { path: "*", element: <NotFoundPage /> },
+  ],
+};
 
 // Routes from spec 09 §11.2 and doc 10 §13.
 export const router = createBrowserRouter([
@@ -63,16 +98,17 @@ export const router = createBrowserRouter([
         errorElement: <RouteError fullScreen={false} />,
         children: [
           { index: true, element: <HomeRedirect /> },
-          { path: "clusters", element: <RequireFeature feature="viewInfrastructure"><ClustersPage /></RequireFeature> },
-          { path: "clusters/:id", element: <RequireFeature feature="viewInfrastructure"><ClusterDetailPage /></RequireFeature> },
           { path: "inference", element: <InferencePage /> },
           { path: "inference/new", element: <RequireFeature feature="deployInference"><DeployInferencePage /></RequireFeature> },
           { path: "inference/:id", element: <InferenceDetailPage /> },
           { path: "usage", element: <UsagePage /> },
-          { path: "events", element: <RequireFeature feature="viewInfrastructure"><EventsPage /></RequireFeature> },
           { path: "settings/tokens", element: <TokensPage /> },
-          { path: "admin/users", element: <RequireFeature feature="manageUsers"><UsersPage /></RequireFeature> },
           ...podsRoutes,
+          // Old addresses (bookmarks, links in mail) move into the Admin area.
+          { path: "clusters", element: <LegacyAdminRedirect /> },
+          { path: "clusters/:id", element: <LegacyAdminRedirect /> },
+          { path: "events", element: <LegacyAdminRedirect /> },
+          adminRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],
       },

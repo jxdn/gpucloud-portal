@@ -3,6 +3,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { StatusPill } from "@/components/StatusPill";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isFullEndpoint, type AnyEndpoint } from "@/lib/inference";
+import { useAreaPath, useCan } from "@/hooks/useArea";
 
 /**
  * InferenceTable lists endpoints (spec 09 §11.2): name, cluster, runtime,
@@ -19,8 +20,11 @@ export function InferenceTable({
   showCluster?: boolean;
   runtimeNames?: Map<string, string>;
 }) {
+  const ap = useAreaPath();
+  // On the user side even an admin sees no clusters (UX-1).
+  const infra = useCan()("viewInfrastructure");
   const full = endpoints.every(isFullEndpoint);
-  const showClusterCol = full && showCluster;
+  const showClusterCol = full && showCluster && infra;
   return (
     <Table>
       <TableHeader>
@@ -37,14 +41,14 @@ export function InferenceTable({
         {endpoints.map((e) => (
           <TableRow key={e.id}>
             <TableCell>
-              <Link to={`/inference/${encodeURIComponent(e.id)}`} className="font-medium text-primary hover:underline">
+              <Link to={ap(`/inference/${encodeURIComponent(e.id)}`)} className="font-medium text-primary hover:underline">
                 {e.name}
               </Link>
               <div className="font-mono text-xs text-muted-foreground">{e.id}</div>
             </TableCell>
             {showClusterCol && isFullEndpoint(e) && (
               <TableCell>
-                <Link to={`/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
+                <Link to={`/admin/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
                   {e.clusterName || e.clusterId}
                 </Link>
               </TableCell>

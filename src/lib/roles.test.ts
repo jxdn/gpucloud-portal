@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { can, type Feature } from "./roles.ts";
+import { can, canIn, type Feature } from "./roles.ts";
 
 // The doc 10 §2 table, row by row, for the portal's features.
 const table: Record<Feature, { admin: boolean; operator: boolean; viewer: boolean; user: boolean }> = {
   callInference: { admin: true, operator: true, viewer: true, user: true },
   self: { admin: true, operator: true, viewer: true, user: true },
-  viewInfrastructure: { admin: true, operator: true, viewer: true, user: false },
+  viewInfrastructure: { admin: true, operator: false, viewer: false, user: false },
   kubectl: { admin: true, operator: true, viewer: true, user: false },
   deployInference: { admin: true, operator: true, viewer: false, user: false },
   manageClusters: { admin: true, operator: false, viewer: false, user: false },
@@ -22,7 +22,8 @@ const table: Record<Feature, { admin: boolean; operator: boolean; viewer: boolea
   allBilling: { admin: true, operator: false, viewer: false, user: false },
   managePrices: { admin: true, operator: false, viewer: false, user: false },
   manageExternal: { admin: true, operator: false, viewer: false, user: false },
-  clusterView: { admin: true, operator: true, viewer: false, user: false },
+  clusterView: { admin: true, operator: false, viewer: false, user: false },
+  adminArea: { admin: true, operator: false, viewer: false, user: false },
 };
 
 describe("can (doc 10 §2: roles are not a ladder)", () => {
@@ -50,9 +51,10 @@ describe("can (doc 10 §2: roles are not a ladder)", () => {
     assert.deepEqual([can("admin", "allBilling"), can("admin", "managePrices"), can("operator", "managePrices")], [true, true, false]);
   });
 
-  it("a user sees less infrastructure than a viewer", () => {
-    assert.equal(can("viewer", "viewInfrastructure"), true);
-    assert.equal(can("user", "viewInfrastructure"), false);
+  it("keeps infrastructure for admins (UX-1: admin to control, user to consume)", () => {
+    assert.deepEqual(["admin", "operator", "viewer", "user"].map((r) => can(r, "viewInfrastructure")), [true, false, false, false]);
+    // Operators keep deploying and kubectl on the user side.
+    assert.deepEqual([can("operator", "deployInference"), can("operator", "kubectl"), can("viewer", "kubectl")], [true, true, true]);
   });
 
   it("gives an unknown or missing role nothing", () => {
@@ -61,5 +63,24 @@ describe("can (doc 10 §2: roles are not a ladder)", () => {
       assert.equal(can("", feature), false, feature);
       assert.equal(can("superuser", feature), false, feature);
     }
+  });
+});
+
+describe("canIn (UX-1)", () => {
+  it("gives an admin the consumer view on the user side", () => {
+    for (const f of ["viewInfrastructure", "manageExternal", "allBilling", "allUsage", "allPods", "adminArea"] as Feature[]) {
+      assert.equal(canIn("admin", f, "user"), false, f);
+      assert.equal(canIn("admin", f, "admin"), true, f);
+    }
+  });
+  it("keeps the user-side features on both sides", () => {
+    for (const f of ["callInference", "self", "ownPods", "billing", "deployInference", "kubectl"] as Feature[]) {
+      assert.equal(canIn("admin", f, "user"), true, f);
+      assert.equal(canIn("admin", f, "admin"), true, f);
+    }
+  });
+  it("never widens a role", () => {
+    assert.equal(canIn("operator", "viewInfrastructure", "admin"), false);
+    assert.equal(canIn("user", "deployInference", "user"), false);
   });
 });

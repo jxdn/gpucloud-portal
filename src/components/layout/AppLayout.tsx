@@ -1,9 +1,15 @@
 import { Suspense } from "react";
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Link, Navigate, Outlet, useLocation } from "react-router";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { changePasswordPath } from "@/api/client";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Spinner";
+import { Button } from "@/components/ui/button";
+import { gpuPodsEnabled } from "@/flags";
 import { useMe } from "@/hooks/useMe";
+import { areaOf, areaSwitch } from "@/lib/nav";
+import { can } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import { Sidebar } from "./Sidebar";
 import { UserMenu } from "./UserMenu";
 
@@ -16,6 +22,10 @@ import { UserMenu } from "./UserMenu";
 export function AppLayout() {
   const me = useMe();
   const { pathname, search } = useLocation();
+  // UX-1: the Admin area (/admin) has its own menu and an amber header; only
+  // admins see it, and only they get the switch between the two sides.
+  const area = can(me.data?.role, "adminArea") ? areaOf(pathname) : "user";
+  const switchTo = areaSwitch(me.data?.role, area, { pods: gpuPodsEnabled });
 
   if (me.data?.mustChangePassword) {
     return <Navigate to={changePasswordPath(pathname + search)} replace />;
@@ -23,12 +33,29 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar role={me.data?.role} />
+      <Sidebar role={me.data?.role} area={area} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-end gap-4 border-b bg-card px-6">
+        <header
+          className={cn(
+            "flex h-14 items-center justify-end gap-4 border-b bg-card px-6",
+            area === "admin" && "border-b-amber-300 bg-amber-50",
+          )}
+        >
+          {area === "admin" && (
+            <span className="mr-auto inline-flex items-center gap-1.5 text-sm font-semibold text-amber-900">
+              <ShieldCheck className="size-4" /> Admin area
+            </span>
+          )}
           <span className="hidden text-xs text-muted-foreground sm:inline">
             Hub <span className="font-mono text-foreground">{window.location.origin}</span>
           </span>
+          {switchTo && (
+            <Button asChild size="sm" variant={area === "admin" ? "outline" : "secondary"}>
+              <Link to={switchTo.to}>
+                {area === "admin" ? <ArrowLeft /> : <ShieldCheck />} {switchTo.label}
+              </Link>
+            </Button>
+          )}
           {me.data && <UserMenu me={me.data} />}
         </header>
         <main className="flex-1 px-6 py-8 lg:px-8">

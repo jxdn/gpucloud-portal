@@ -1,22 +1,29 @@
 import type { ComponentType } from "react";
 import { NavLink } from "react-router";
-import { Activity, Boxes, ChartColumn, Container, Cpu, Gpu, KeyRound, Server, Users } from "lucide-react";
+import { Activity, Boxes, ChartColumn, Container, Cpu, Gpu, KeyRound, Receipt, Server, Tags, Users } from "lucide-react";
 import type { Role } from "@/api/types";
 import { gpuPodsEnabled } from "@/flags";
 import { navFor, type NavItem } from "@/lib/nav";
+import type { Area } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 type Icon = ComponentType<{ className?: string }>;
 
 const icons: Record<string, Icon> = {
-  "/clusters": Server,
   "/inference": Boxes,
   "/usage": ChartColumn,
-  "/events": Activity,
   "/offers": Gpu,
   "/pods": Container,
+  "/billing": Receipt,
   "/settings/tokens": KeyRound,
+  "/admin/clusters": Server,
+  "/admin/inference": Boxes,
+  "/admin/pods": Container,
+  "/admin/events": Activity,
   "/admin/users": Users,
+  "/admin/usage": ChartColumn,
+  "/admin/billing/usage": Receipt,
+  "/admin/billing": Tags,
 };
 
 function NavItems({ items }: { items: NavItem[] }) {
@@ -28,6 +35,8 @@ function NavItems({ items }: { items: NavItem[] }) {
         <li key={to}>
           <NavLink
             to={to}
+            // /admin/billing is not active on /admin/billing/usage, its sibling.
+            end={items.some((o) => o.to.startsWith(`${to}/`))}
             className={({ isActive }) =>
               cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -59,7 +68,7 @@ function Section({ title, items }: { title?: string; items: NavItem[] }) {
   );
 }
 
-export function Sidebar({ role }: { role: Role | undefined }) {
+export function Sidebar({ role, area }: { role: Role | undefined; area: Area }) {
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
@@ -67,10 +76,11 @@ export function Sidebar({ role }: { role: Role | undefined }) {
           <Cpu className="size-4" />
         </span>
         <span className="text-sm font-semibold text-sidebar-accent-foreground">NUS-IT GPU Cloud</span>
+        {area === "admin" && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-950 uppercase">Admin</span>}
       </div>
       <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-        {/* By role (doc 10 §2, §13); the hub still enforces every route. */}
-        {navFor(role, { pods: gpuPodsEnabled }).map((s) => (
+        {/* By role and area (doc 10 §2, §13; UX-1); the hub still enforces every route. */}
+        {navFor(role, { pods: gpuPodsEnabled }, area).map((s) => (
           <Section key={s.title ?? "main"} title={s.title} items={s.items} />
         ))}
       </nav>

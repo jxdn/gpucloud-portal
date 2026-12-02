@@ -176,14 +176,14 @@ function PodTable({ pods }: { pods: ClusterPod[] }) {
 function HubLink({ pod }: { pod: ClusterPod }) {
   if (pod.hubEndpointId) {
     return (
-      <Link className="text-xs text-primary hover:underline" to={`/inference/${encodeURIComponent(pod.hubEndpointId)}`}>
+      <Link className="text-xs text-primary hover:underline" to={`/admin/inference/${encodeURIComponent(pod.hubEndpointId)}`}>
         Inference endpoint
       </Link>
     );
   }
   if (pod.hubPodId && gpuPodsEnabled) {
     return (
-      <Link className="text-xs text-primary hover:underline" to={`/pods/${encodeURIComponent(pod.hubPodId)}`}>
+      <Link className="text-xs text-primary hover:underline" to={`/admin/pods/${encodeURIComponent(pod.hubPodId)}`}>
         GPU pod
       </Link>
     );

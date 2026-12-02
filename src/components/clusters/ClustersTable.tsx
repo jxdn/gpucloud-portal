@@ -37,7 +37,7 @@ export function ClustersTable({
         {clusters.map((c) => (
           <TableRow key={c.id}>
             <TableCell>
-              <Link to={`/clusters/${encodeURIComponent(c.id)}`} className="font-medium text-primary hover:underline">
+              <Link to={`/admin/clusters/${encodeURIComponent(c.id)}`} className="font-medium text-primary hover:underline">
                 {c.name}
               </Link>
               <div className="font-mono text-xs text-muted-foreground">{c.id}</div>
@@ -51,7 +51,7 @@ export function ClustersTable({
             <TableCell className="text-right tabular-nums">
               {endpointCounts ? (
                 <Link
-                  to={`/clusters/${encodeURIComponent(c.id)}?tab=inference`}
+                  to={`/admin/clusters/${encodeURIComponent(c.id)}?tab=inference`}
                   className="text-primary hover:underline"
                   aria-label={`Endpoints on ${c.name}`}
                 >

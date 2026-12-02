@@ -15,11 +15,10 @@ import { MeteringOff, MeteringWarning } from "@/components/usage/MeteringNotice"
 import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
 import { UsageSummary } from "@/components/usage/UsageSummary";
 import { UsageTable } from "@/components/usage/UsageTable";
-import { useMe } from "@/hooks/useMe";
 import { useUsageRange } from "@/hooks/useUsageRange";
-import { can } from "@/lib/roles";
 import { dimensionOptions, groupRows, meteringState, parseDimension } from "@/lib/usage";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/hooks/useArea";
 
 /**
  * UsagePage is /usage (spec 12 §5): token usage of inference calls over a
@@ -29,10 +28,10 @@ import { cn } from "@/lib/utils";
  * the table. Range, dimension and user live in the URL.
  */
 export function UsagePage() {
-  const me = useMe();
-  const admin = can(me.data?.role, "allUsage");
+  const canHere = useCan();
+  const admin = canHere("allUsage");
   // A user sees no clusters: endpoint rows show no cluster name.
-  const showCluster = can(me.data?.role, "viewInfrastructure");
+  const showCluster = canHere("viewInfrastructure");
   const [params, setParams] = useSearchParams();
   const rangeState = useUsageRange();
   const dim = parseDimension(params.get("by"), admin);

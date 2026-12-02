@@ -146,7 +146,7 @@ export function ClusterDetailPage() {
 
 function BackLink() {
   return (
-    <Link to="/clusters" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link to="/admin/clusters" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft className="size-4" /> Clusters
     </Link>
   );

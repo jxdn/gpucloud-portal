@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
+import { useHomePath } from "@/hooks/useArea";
 import { useMe } from "@/hooks/useMe";
-import { homePath } from "@/lib/nav";
+import { legacyAdminPath } from "@/lib/nav";
 import { can, type Feature } from "@/lib/roles";
 import { NotAvailablePage } from "@/pages/NotAvailablePage";
 
@@ -21,6 +22,11 @@ export function RequireFeature({ feature, children }: { feature: Feature; childr
 
 /** HomeRedirect sends "/" to the role's start page. */
 export function HomeRedirect() {
-  const me = useMe();
-  return <Navigate to={homePath(me.data?.role)} replace />;
+  return <Navigate to={useHomePath()} replace />;
+}
+
+/** LegacyAdminRedirect sends an old address (/clusters…, /events…) to the Admin area (UX-1). */
+export function LegacyAdminRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={legacyAdminPath(pathname, search)} replace />;
 }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { deployPath } from "@/lib/inference";
 import { InferenceTable } from "./InferenceTable";
+import { useAreaPath } from "@/hooks/useArea";
 
 /**
  * InferenceList loads and shows endpoints: all of them, or one cluster's
@@ -22,6 +23,7 @@ export function InferenceList({
   /** Load runtime names; off for a user, who may not list runtimes (doc 10 §2). */
   showRuntimes?: boolean;
 }) {
+  const ap = useAreaPath();
   const list = useInferenceList(clusterId);
   const runtimes = useRuntimes(showRuntimes);
   const runtimeNames = new Map((runtimes.data ?? []).map((r) => [r.id, r.displayName || r.id]));
@@ -48,7 +50,7 @@ export function InferenceList({
           </div>
           {canDeploy && (
             <Button asChild>
-              <Link to={deployPath(clusterId)}>
+              <Link to={ap(deployPath(clusterId))}>
                 <Rocket /> Deploy
               </Link>
             </Button>

@@ -43,14 +43,16 @@ export type Feature =
   /** External endpoints (spec 12 §8): add and delete them, see upstream URLs and key state. */
   | "manageExternal"
   /** A cluster's resources and running pods (GET /clusters/{id}/resources, /workloads). */
-  | "clusterView";
+  | "clusterView"
+  /** The Admin area under /admin (UX-1): "admin to control, user to consume". */
+  | "adminArea";
 
 const everyone: Role[] = [RoleAdmin, RoleOperator, RoleUser, RoleViewer];
 
 const allowed: Record<Feature, Role[]> = {
   callInference: everyone,
   self: everyone,
-  viewInfrastructure: [RoleAdmin, RoleOperator, RoleViewer],
+  viewInfrastructure: [RoleAdmin],
   kubectl: [RoleAdmin, RoleOperator, RoleViewer],
   deployInference: [RoleAdmin, RoleOperator],
   manageClusters: [RoleAdmin],
@@ -66,10 +68,40 @@ const allowed: Record<Feature, Role[]> = {
   allBilling: [RoleAdmin],
   managePrices: [RoleAdmin],
   manageExternal: [RoleAdmin],
-  clusterView: [RoleAdmin, RoleOperator],
+  clusterView: [RoleAdmin],
+  adminArea: [RoleAdmin],
 };
 
 /** can reports whether `role` may use `feature`. An unknown or missing role may use nothing. */
 export function can(role: Role | undefined, feature: Feature): boolean {
   return role !== undefined && allowed[feature].includes(role);
+}
+
+/** Area is the side of the portal: the user side (/) or the Admin area (/admin). */
+export type Area = "user" | "admin";
+
+/**
+ * Features used only in the Admin area (UX-1). On the user side even an
+ * admin gets the consumer view: no cluster filters, no other users' data, no
+ * external endpoint management.
+ */
+const adminAreaFeatures: ReadonlySet<Feature> = new Set<Feature>([
+  "viewInfrastructure",
+  "clusterView",
+  "manageClusters",
+  "webTerminal",
+  "manageUsers",
+  "allUsage",
+  "auditEvents",
+  "allPods",
+  "podSettings",
+  "allBilling",
+  "managePrices",
+  "manageExternal",
+  "adminArea",
+]);
+
+/** canIn is `can`, but an Admin-area feature only counts in the Admin area. */
+export function canIn(role: Role | undefined, feature: Feature, area: Area): boolean {
+  return can(role, feature) && (area === "admin" || !adminAreaFeatures.has(feature));
 }

@@ -68,7 +68,7 @@ export function EventsTable({
 
 function EndpointRef({ id }: { id: string }) {
   return (
-    <Link to={`/inference/${encodeURIComponent(id)}`} className="font-mono text-xs text-primary hover:underline">
+    <Link to={`/admin/inference/${encodeURIComponent(id)}`} className="font-mono text-xs text-primary hover:underline">
       {id}
     </Link>
   );
@@ -80,7 +80,7 @@ function ClusterRef({ id, name }: { id: string; name: string | undefined }) {
     return <span className="font-mono text-xs text-muted-foreground">{id}</span>;
   }
   return (
-    <Link to={`/clusters/${encodeURIComponent(id)}`} className="text-primary hover:underline">
+    <Link to={`/admin/clusters/${encodeURIComponent(id)}`} className="text-primary hover:underline">
       {name}
     </Link>
   );

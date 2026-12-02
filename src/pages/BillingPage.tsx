@@ -15,7 +15,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
 import {
   billingUsageParams,
@@ -28,8 +27,8 @@ import {
   type BillingView,
 } from "@/lib/billing";
 import { formatCents, formatMicros } from "@/lib/money";
-import { can } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/hooks/useArea";
 
 /**
  * BillingPage is /billing, "Usage & cost" (spec 13 §10.1): GPU-hours and
@@ -38,8 +37,8 @@ import { cn } from "@/lib/utils";
  * admins everyone's, with a user filter and billing codes.
  */
 export function BillingPage() {
-  const me = useMe();
-  const admin = can(me.data?.role, "allBilling");
+  const canHere = useCan();
+  const admin = canHere("allBilling");
   const now = useNow(60_000);
   const [params, setParams] = useSearchParams();
   const view = parseBillingView(params, now, admin);

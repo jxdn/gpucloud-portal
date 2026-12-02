@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { Plus, SquareTerminal } from "lucide-react";
 import { useBillingPrices } from "@/api/billingQueries";
 import { usePods } from "@/api/podQueries";
@@ -14,23 +14,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useMe } from "@/hooks/useMe";
 import { useNow } from "@/hooks/useNow";
 import { formatMicros } from "@/lib/money";
 import { formatGPUHours } from "@/lib/pods";
-import { can } from "@/lib/roles";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { useAreaPath, useCan } from "@/hooks/useArea";
 
 /**
  * PodsPage is /pods (spec 13 §6): the caller's GPU pods, every 5 s. Admins
  * can switch to every pod (?all=true) with an Owner column.
  */
 export function PodsPage() {
-  const me = useMe();
-  const admin = can(me.data?.role, "allPods");
-  const [params, setParams] = useSearchParams();
-  const all = admin && params.get("all") === "true";
+  const canHere = useCan();
+  const ap = useAreaPath();
+  // UX-1: My pods on the user side; every user's pods in the Admin area.
+  const all = canHere("allPods");
   const pods = usePods(all);
   const now = useNow();
   const currency = useBillingPrices().data?.currency;
@@ -41,28 +40,13 @@ export function PodsPage() {
         title={all ? "All pods" : "My pods"}
         description="GPU pods: status, terminal and logs. A stopped pod keeps its disk and uses no GPU."
         actions={
-          <>
-            {admin && (
-              <div className="flex rounded-md border p-0.5" role="group" aria-label="Whose pods">
-                {[false, true].map((v) => (
-                  <Button
-                    key={String(v)}
-                    size="sm"
-                    variant={all === v ? "secondary" : "ghost"}
-                    aria-pressed={all === v}
-                    onClick={() => setParams(v ? { all: "true" } : {}, { replace: true })}
-                  >
-                    {v ? "All pods" : "Mine"}
-                  </Button>
-                ))}
-              </div>
-            )}
+          !all && (
             <Button asChild>
               <Link to="/offers">
                 <Plus /> New pod
               </Link>
             </Button>
-          </>
+          )
         }
       />
       {pods.isError && <ErrorAlert title="Could not load pods" error={pods.error} />}
@@ -96,7 +80,7 @@ export function PodsPage() {
                 return (
                   <TableRow key={p.id} className={cn(deleting && "opacity-50")}>
                     <TableCell className="font-medium">
-                      <Link className="hover:underline" to={`/pods/${encodeURIComponent(p.id)}`}>
+                      <Link className="hover:underline" to={ap(`/pods/${encodeURIComponent(p.id)}`)}>
                         {p.name}
                       </Link>
                     </TableCell>
@@ -125,7 +109,7 @@ export function PodsPage() {
                           <PodActionButtons pod={p} only={["stop", "start"]} />
                           {p.phase === PodRunning && (
                             <Button asChild variant="outline" size="icon" className="size-8" title="Open terminal">
-                              <Link to={`/pods/${encodeURIComponent(p.id)}?tab=terminal`} aria-label={`Open a terminal in ${p.name}`}>
+                              <Link to={ap(`/pods/${encodeURIComponent(p.id)}?tab=terminal`)} aria-label={`Open a terminal in ${p.name}`}>
                                 <SquareTerminal />
                               </Link>
                             </Button>

@@ -16,9 +16,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EndpointUsage } from "@/components/usage/EndpointUsage";
-import { useMe } from "@/hooks/useMe";
 import { isFullEndpoint, type AnyEndpoint } from "@/lib/inference";
-import { can } from "@/lib/roles";
+import { useAreaPath, useCan } from "@/hooks/useArea";
 
 const tabs = ["overview", "usage"] as const;
 type Tab = (typeof tabs)[number];
@@ -38,9 +37,9 @@ export function InferenceDetailPage() {
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const me = useMe();
-  const role = me.data?.role;
-  const infra = can(role, "viewInfrastructure");
+  const canHere = useCan();
+  const ap = useAreaPath();
+  const infra = canHere("viewInfrastructure");
   const endpoint = useInference(id);
   const runtimes = useRuntimes(infra);
 
@@ -55,7 +54,7 @@ export function InferenceDetailPage() {
   const e = endpoint.data;
   const deleting = e.phase === PhaseDeleting;
   const full = isFullEndpoint(e);
-  const canDelete = full && can(role, "deployInference") && !deleting;
+  const canDelete = full && canHere("deployInference") && !deleting;
   const tab = parseTab(params.get("tab"));
 
   function selectTab(v: string) {
@@ -86,18 +85,18 @@ export function InferenceDetailPage() {
         description={
           <span className="font-mono text-xs">
             {e.id}
-            {full && (
+            {full && infra && (
               <>
                 {" "}
                 · on{" "}
-                <Link to={`/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
+                <Link to={`/admin/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
                   {e.clusterName || e.clusterId}
                 </Link>
               </>
             )}
           </span>
         }
-        actions={canDelete && <DeleteEndpointDialog endpoint={e} onDeleted={() => navigate("/inference")} />}
+        actions={canDelete && <DeleteEndpointDialog endpoint={e} onDeleted={() => navigate(ap("/inference"))} />}
       />
       <div className="flex min-w-0 flex-col gap-6">
         {endpoint.isError && <ErrorAlert error={endpoint.error} title="Could not refresh this endpoint" />}
@@ -123,7 +122,7 @@ export function InferenceDetailPage() {
             )}
           </TabsContent>
           <TabsContent value="usage">
-            <EndpointUsage endpointId={e.id} admin={can(role, "allUsage")} />
+            <EndpointUsage endpointId={e.id} admin={canHere("allUsage")} />
           </TabsContent>
         </Tabs>
       </div>

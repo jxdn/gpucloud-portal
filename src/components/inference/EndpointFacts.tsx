@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { InferenceEndpoint, Runtime } from "@/api/types";
 import { CopyButton } from "@/components/CopyButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCan } from "@/hooks/useArea";
 import { useNow } from "@/hooks/useNow";
 import { isFullEndpoint, type AnyEndpoint } from "@/lib/inference";
 import { formatRelative, formatTimestamp } from "@/lib/time";
@@ -62,6 +63,8 @@ function EndpointIDFact({ id }: { id: string }) {
 
 function DeploymentFacts({ endpoint: e, runtime }: { endpoint: InferenceEndpoint; runtime?: Runtime }) {
   const now = useNow();
+  // Clusters live in the Admin area (UX-1): a link only there.
+  const infra = useCan()("viewInfrastructure");
   const env = Object.entries(e.env ?? {}).sort(([a], [b]) => a.localeCompare(b));
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -72,9 +75,13 @@ function DeploymentFacts({ endpoint: e, runtime }: { endpoint: InferenceEndpoint
         <CardContent>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
             <Fact label="Cluster">
-              <Link to={`/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
-                {e.clusterName || e.clusterId}
-              </Link>
+              {infra ? (
+                <Link to={`/admin/clusters/${encodeURIComponent(e.clusterId)}`} className="text-primary hover:underline">
+                  {e.clusterName || e.clusterId}
+                </Link>
+              ) : (
+                e.clusterName || e.clusterId
+              )}
             </Fact>
             <Fact label="Runtime">{runtime?.displayName || e.runtime}</Fact>
             <Fact label="Model">

@@ -8,20 +8,20 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useMe } from "@/hooks/useMe";
 import { deployPath } from "@/lib/inference";
-import { can } from "@/lib/roles";
+import { useAreaPath, useCan } from "@/hooks/useArea";
 
 export function InferencePage() {
-  const me = useMe();
+  const canHere = useCan();
+  const ap = useAreaPath();
   // A user calls endpoints but sees no clusters (doc 10 §2): no cluster
   // filter, and no calls to the infrastructure routes.
-  const infra = can(me.data?.role, "viewInfrastructure");
+  const infra = canHere("viewInfrastructure");
   const clusters = useClusters(infra);
   const [params, setParams] = useSearchParams();
   const clusterId = infra ? (params.get("clusterId") ?? "") : "";
   // Deploying is for operators and admins (doc 10 §2); the hub enforces it too.
-  const canDeploy = can(me.data?.role, "deployInference");
+  const canDeploy = canHere("deployInference");
   // External endpoints (spec 12 §8): everyone who calls inference sees them; admins manage them.
   const tab = params.get("tab") === "external" ? "external" : "hub";
 
@@ -46,7 +46,7 @@ export function InferencePage() {
           canDeploy &&
           tab === "hub" && (
             <Button asChild>
-              <Link to={deployPath(clusterId)}>
+              <Link to={ap(deployPath(clusterId))}>
                 <Rocket /> Deploy
               </Link>
             </Button>
@@ -85,7 +85,7 @@ export function InferencePage() {
           <InferenceList clusterId={clusterId} canDeploy={canDeploy} showRuntimes={infra} />
         </TabsContent>
         <TabsContent value="external">
-          <ExternalList canManage={can(me.data?.role, "manageExternal")} />
+          <ExternalList canManage={canHere("manageExternal")} />
         </TabsContent>
       </Tabs>
     </>

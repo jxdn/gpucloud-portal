@@ -48,7 +48,7 @@ export function DeleteClusterDialog({ cluster }: { cluster: Cluster }) {
     if (!confirmed) {
       return;
     }
-    del.mutate(cluster.id, { onSuccess: () => navigate("/clusters", { replace: true }) });
+    del.mutate(cluster.id, { onSuccess: () => navigate("/admin/clusters", { replace: true }) });
   }
 
   return (

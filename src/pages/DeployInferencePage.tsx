@@ -7,8 +7,8 @@ import { DeployForm } from "@/components/inference/DeployForm";
 import { PageHeader } from "@/components/PageHeader";
 import { Loading } from "@/components/Spinner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useAreaPath, useCan } from "@/hooks/useArea";
 import { useMe } from "@/hooks/useMe";
-import { can } from "@/lib/roles";
 
 /** DeployInferencePage is /inference/new?clusterId= (spec 09 §11.2), operator+ (doc 10 §2). */
 export function DeployInferencePage() {
@@ -16,15 +16,16 @@ export function DeployInferencePage() {
   const clusterId = params.get("clusterId") ?? "";
   const navigate = useNavigate();
   const me = useMe();
-  const canDeploy = can(me.data?.role, "deployInference");
+  const ap = useAreaPath();
+  const canDeploy = useCan()("deployInference");
   const clusters = useClusters(canDeploy);
   const runtimes = useRuntimes(canDeploy);
   const create = useCreateInference();
-  const back = clusterId ? `/clusters/${encodeURIComponent(clusterId)}?tab=inference` : "/inference";
+  const back = clusterId ? `/admin/clusters/${encodeURIComponent(clusterId)}?tab=inference` : ap("/inference");
 
   async function submit(req: CreateInferenceRequest) {
     const ep = await create.mutateAsync(req);
-    navigate(`/inference/${encodeURIComponent(ep.id)}`);
+    navigate(ap(`/inference/${encodeURIComponent(ep.id)}`));
   }
 
   let body;

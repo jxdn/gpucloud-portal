@@ -8,6 +8,7 @@ import { meteringState } from "@/lib/usage";
 import { MeteringOff, MeteringWarning } from "./MeteringNotice";
 import { UsageRangePicker } from "./UsageRangePicker";
 import { UsageSummary } from "./UsageSummary";
+import { useAreaPath } from "@/hooks/useArea";
 
 /**
  * EndpointUsage is the Usage tab of an endpoint (spec 12 §5): the same tiles
@@ -15,6 +16,7 @@ import { UsageSummary } from "./UsageSummary";
  * own calls (the hub enforces it).
  */
 export function EndpointUsage({ endpointId, admin }: { endpointId: string; admin: boolean }) {
+  const ap = useAreaPath();
   const status = useSystemStatus();
   const metering = meteringState(status.data);
   const rangeState = useUsageRange();
@@ -35,7 +37,7 @@ export function EndpointUsage({ endpointId, admin }: { endpointId: string; admin
         <UsageRangePicker state={rangeState} idPrefix="endpoint-usage" />
         <p className="pb-2 text-xs text-muted-foreground">
           {admin ? "Every user's calls to this endpoint." : "Your calls to this endpoint."}{" "}
-          <Link to="/usage" className="text-primary hover:underline">
+          <Link to={ap("/usage")} className="text-primary hover:underline">
             All usage
           </Link>
         </p>
