@@ -4,6 +4,8 @@ import {
   billingStatementPath,
   billingUsagePath,
   clusterPodSettingsPath,
+  clusterResourcesPath,
+  clusterWorkloadsPath,
   externalEndpointPath,
   externalEndpointsPath,
   podActionPath,
@@ -89,6 +91,13 @@ describe("auth paths", () => {
     assert.equal(podEventsPath("pod-abc"), "/api/v1/pods/pod-abc/events");
     assert.equal(podLinksPath("pod-abc"), "/api/v1/pods/pod-abc/links");
     assert.equal(clusterPodSettingsPath("c-1"), "/api/v1/clusters/c-1/pod-settings");
+  });
+
+  it("builds the cluster view paths", () => {
+    assert.equal(clusterResourcesPath("c 1"), "/api/v1/clusters/c%201/resources");
+    assert.equal(clusterWorkloadsPath("c-1"), "/api/v1/clusters/c-1/workloads");
+    assert.equal(clusterWorkloadsPath("c-1", ""), "/api/v1/clusters/c-1/workloads");
+    assert.equal(clusterWorkloadsPath("c-1", "hub-workloads"), "/api/v1/clusters/c-1/workloads?namespace=hub-workloads");
   });
 
   it("builds the billing paths", () => {

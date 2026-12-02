@@ -35,3 +35,9 @@ export function waitForConnectedMs(status: ClusterStatus | undefined): number | 
 export function endpointRefetchMs(phase: EndpointPhase | undefined): number {
   return phase === PhaseReady || phase === PhaseFailed ? slowRefetchMs : fastRefetchMs;
 }
+
+/**
+ * clusterViewRefetchMs is the cluster view's interval (resources, pods):
+ * each refresh lists every node and pod on the cluster, so not faster than 15 s.
+ */
+export const clusterViewRefetchMs = 15_000;

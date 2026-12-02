@@ -181,6 +181,89 @@ export interface Statement {
 }
 
 //////////
+// source: cluster.go
+
+/**
+ * MaxClusterPods is the most pods GET /clusters/{id}/workloads returns; more
+ * set ClusterPodList.Truncated.
+ */
+export const MaxClusterPods = 2000;
+/**
+ * ResourceTotals are CPU, memory and GPU amounts: of one node in
+ * NodeResources, or summed over every node in ClusterResources.Totals.
+ * Requested counts the effective requests of the pods on the node that are
+ * not Succeeded or Failed (the larger of the biggest init container and the
+ * sum of the app containers, plus pod overhead). A usage field is nil when
+ * metrics.k8s.io is missing or denied; a total's usage is nil when any node
+ * has none.
+ */
+export interface ResourceTotals {
+  cpuCapacityMilli: number /* int64 */;
+  cpuAllocatableMilli: number /* int64 */;
+  cpuRequestedMilli: number /* int64 */;
+  cpuUsageMilli?: number /* int64 */;
+  memoryCapacityBytes: number /* int64 */;
+  memoryAllocatableBytes: number /* int64 */;
+  memoryRequestedBytes: number /* int64 */;
+  memoryUsageBytes?: number /* int64 */;
+  gpuCapacity: number /* int */; // nvidia.com/gpu
+  gpuAllocatable: number /* int */; // nvidia.com/gpu
+  gpuRequested: number /* int */; // nvidia.com/gpu
+  podCount: number /* int */; // pods on the node(s) that are not Succeeded or Failed
+}
+/**
+ * NodeResources is one node of ClusterResources.
+ */
+export interface NodeResources {
+  name: string;
+  ready: boolean;
+  unschedulable: boolean;
+  gpuProduct?: string; // label nvidia.com/gpu.product
+  ResourceTotals: ResourceTotals;
+}
+/**
+ * ClusterResources is GET /api/v1/clusters/{id}/resources.
+ */
+export interface ClusterResources {
+  nodes: NodeResources[]; // sorted by name
+  totals: ResourceTotals;
+  metricsAvailable: boolean; // metrics.k8s.io answered: usage is set
+  metricsMessage?: string; // why not, when metricsAvailable is false
+}
+/**
+ * ClusterPod is one pod of ClusterPodList. It carries no env, annotations or
+ * other spec details.
+ */
+export interface ClusterPod {
+  namespace: string;
+  name: string;
+  phase: string; // status.phase
+  reason?: string; // e.g. Terminating, CrashLoopBackOff, Evicted
+  ready: string; // "<ready containers>/<containers>"
+  restarts: number /* int */; // summed over the containers
+  node?: string;
+  createdAt: string /* RFC 3339 */;
+  cpuRequestMilli: number /* int64 */;
+  memoryRequestBytes: number /* int64 */;
+  gpuRequest: number /* int */;
+  ownerKind?: string; // the controller owner's kind
+  hubPodId?: string; // label hub.local/pod-id
+  hubEndpointId?: string; // label hub.local/endpoint-id
+}
+/**
+ * ClusterPodList is GET /api/v1/clusters/{id}/workloads[?namespace=].
+ */
+export interface ClusterPodList {
+  /**
+   * Namespaces lists every namespace for a filter, sorted: from the
+   * namespace list when the caller may read it, else those of the pods.
+   */
+  namespaces: string[];
+  pods: ClusterPod[]; // sorted by namespace, then name
+  truncated?: boolean; // more than MaxClusterPods pods
+}
+
+//////////
 // source: external.go
 
 /**

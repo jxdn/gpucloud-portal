@@ -41,7 +41,9 @@ export type Feature =
   /** Billing: set prices, see their history; set users' billing codes. */
   | "managePrices"
   /** External endpoints (spec 12 §8): add and delete them, see upstream URLs and key state. */
-  | "manageExternal";
+  | "manageExternal"
+  /** A cluster's resources and running pods (GET /clusters/{id}/resources, /workloads). */
+  | "clusterView";
 
 const everyone: Role[] = [RoleAdmin, RoleOperator, RoleUser, RoleViewer];
 
@@ -64,6 +66,7 @@ const allowed: Record<Feature, Role[]> = {
   allBilling: [RoleAdmin],
   managePrices: [RoleAdmin],
   manageExternal: [RoleAdmin],
+  clusterView: [RoleAdmin, RoleOperator],
 };
 
 /** can reports whether `role` may use `feature`. An unknown or missing role may use nothing. */

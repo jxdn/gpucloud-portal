@@ -5,9 +5,11 @@ import { isNotFound } from "@/api/errors";
 import { useCluster } from "@/api/queries";
 import { ClusterConnected } from "@/api/types";
 import { ClusterFacts } from "@/components/clusters/ClusterFacts";
+import { ClusterResourcesCard } from "@/components/clusters/ClusterResourcesCard";
 import { ClusterPodSettingsTab } from "@/components/clusters/ClusterPodSettingsTab";
 import { ClusterInferenceTab } from "@/components/clusters/ClusterInferenceTab";
 import { ClusterTerminalTab } from "@/components/clusters/ClusterTerminalTab";
+import { ClusterWorkloadsTab } from "@/components/clusters/ClusterWorkloadsTab";
 import { DeleteClusterDialog } from "@/components/clusters/DeleteClusterDialog";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { EventsCard } from "@/components/events/EventsCard";
@@ -20,7 +22,7 @@ import { gpuPodsEnabled } from "@/flags";
 import { useMe } from "@/hooks/useMe";
 import { can } from "@/lib/roles";
 
-const tabs = ["overview", "inference", "terminal", "pods"] as const;
+const tabs = ["overview", "inference", "workloads", "terminal", "pods"] as const;
 type Tab = (typeof tabs)[number];
 
 function parseTab(v: string | null): Tab {
@@ -59,6 +61,11 @@ export function ClusterDetailPage() {
   if (tab === "pods" && !showPodSettings) {
     tab = "overview";
   }
+  // The cluster view (CV-2): resources on Overview and the Pods tab, admin and operator.
+  const showClusterView = can(role, "clusterView");
+  if (tab === "workloads" && !showClusterView) {
+    tab = "overview";
+  }
 
   function selectTab(v: string) {
     if (v === "terminal") {
@@ -94,6 +101,11 @@ export function ClusterDetailPage() {
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="inference">Inference</TabsTrigger>
+          {showClusterView && (
+            <TabsTrigger value="workloads" disabled={!connected && tab !== "workloads"} title={connected ? undefined : "The agent is not connected"}>
+              Pods
+            </TabsTrigger>
+          )}
           {showTerminal && (
             <TabsTrigger value="terminal" disabled={!connected} title={connected ? undefined : "The agent is not connected"}>
               Terminal
@@ -103,6 +115,7 @@ export function ClusterDetailPage() {
         </TabsList>
         <TabsContent value="overview" className="flex min-w-0 flex-col gap-6">
           <ClusterFacts cluster={c} />
+          {showClusterView && <ClusterResourcesCard clusterId={c.id} connected={connected} />}
           <section className="flex min-w-0 flex-col gap-3">
             <h2 className="text-sm font-semibold">Events</h2>
             <EventsCard clusterId={c.id} />
@@ -111,6 +124,11 @@ export function ClusterDetailPage() {
         <TabsContent value="inference">
           <ClusterInferenceTab clusterId={c.id} canDeploy={can(role, "deployInference")} />
         </TabsContent>
+        {showClusterView && tab === "workloads" && (
+          <TabsContent value="workloads">
+            <ClusterWorkloadsTab clusterId={c.id} />
+          </TabsContent>
+        )}
         {showTerminal && (terminalOpened || tab === "terminal") && (
           <TabsContent value="terminal" forceMount className="data-[state=inactive]:hidden">
             <ClusterTerminalTab clusterId={c.id} canConnect={connected} />

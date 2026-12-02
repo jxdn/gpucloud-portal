@@ -180,3 +180,14 @@ export const externalEndpointsPath = "/api/v1/external-endpoints";
 export function externalEndpointPath(id: string): string {
   return `${externalEndpointsPath}/${encodeURIComponent(id)}`;
 }
+
+/** Cluster view (CV-1): a cluster's nodes and resources. */
+export function clusterResourcesPath(id: string): string {
+  return `${clusterPath(id)}/resources`;
+}
+
+/** clusterWorkloadsPath lists a cluster's pods, in every namespace or one. */
+export function clusterWorkloadsPath(id: string, namespace?: string): string {
+  const base = `${clusterPath(id)}/workloads`;
+  return namespace ? `${base}?${new URLSearchParams({ namespace })}` : base;
+}
