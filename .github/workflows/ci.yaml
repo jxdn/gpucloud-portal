@@ -30,7 +30,7 @@ jobs:
       - run: make gen-check
 
   # Multi-arch image build (T24): build only, nothing is pushed. Pushing to
-  # GHCR on tags (doc 11 §6) comes with the release workflow. The Node stage
+  # GHCR on tags (doc 11 §5) is release.yaml. The Node stage
   # runs on the runner's architecture, so only the Caddy stage is emulated.
   images:
     runs-on: ubuntu-24.04
